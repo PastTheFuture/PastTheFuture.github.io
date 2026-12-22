@@ -124,6 +124,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .num { width: 78px; font-variant-numeric: tabular-nums; }
 .score { display: block; font-weight: 600; line-height: 1.2; }
 .bar { display: block; width: 44px; height: 4px; margin-top: 4px; border-radius: 2px; background: linear-gradient(var(--gold) 0 0) 0 / var(--fill) 100% no-repeat var(--line); }
+.votes { display: block; margin-top: 3px; font-size: 0.8125rem; color: var(--soft); }
 .none { color: var(--soft); }
 
 .detail td { background: var(--sunken); padding: 2px 20px 24px 38px; }
@@ -134,8 +135,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .game .tag { background: var(--bg); }
 .detail .tag { background: transparent; border: 1px solid var(--line); }
 .source { color: var(--soft); font-size: 0.875rem; }
-.links { display: flex; flex-wrap: wrap; gap: 18px; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
 .info a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+.info .rate { padding: 8px 14px; border-radius: 8px; background: var(--accent); color: var(--on-accent); text-decoration: none; }
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .shots button { padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--line); aspect-ratio: 16 / 9; }
 .shots button:only-child { grid-column: 1 / -1; }

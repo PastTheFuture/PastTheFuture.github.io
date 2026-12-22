@@ -3,8 +3,16 @@
 
 const DATA_FILE = 'GamesList.csv';
 
+// The Google Form for friends' ratings. The game's name is added to the end of this link.
+// Leave it as '' to remove the "Rate this game" buttons.
+const RATING_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeLsn1AN7_nCGW33-fPiPUE3ib3n0eTv70Pe8YzjeI0ZPN2SA/viewform?usp=pp_url&entry.596084664=';
+
 const $ = (id) => document.getElementById(id);
 const state = { games: [], columns: [], tags: new Set(), sort: 'name', dir: 1, open: new Set() };
+
+// The averages tab of the votes spreadsheet, published to the web as CSV (see README.md).
+// It fills in the Group Rating column. Leave it as '' to only use GamesList.csv.
+const VOTES_SHEET = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQAGINaZXNIBrKqEqINr2BJG8ur-F0ZpaVPy-um-JbHun46tMHx3k5-aHA6qCdR-b8vZbvDTfXTMl4L/pub?gid=1493640748&single=true&output=csv';
 
 /* ---------- Reading the spreadsheet ---------- */
 
@@ -63,6 +71,8 @@ function safeUrl(v) {
   catch { return ''; }
 }
 
+const isJackboxLink = (url) => /jackboxgames\.com/.test(url);
+
 function pictures(row, steam) {
   const list = (row['Images'] || '').split(/[|\n]/).map(clean).filter(Boolean)
     .map((p) => (/^[a-z][a-z0-9+.-]*:/i.test(p) ? safeUrl(p) : p.includes('/') ? p : 'images/' + p))
@@ -85,7 +95,8 @@ function toGame(row, id, ratingNames, spelling) {
   const max = clean(row['Max Players']);
   return {
     id,
-    name: row['Name'] || 'Untitled',
+    name: row['Name'] || 'Untitled', // unique, and what the rating form sends
+    game: clean(row['Game']) || row['Name'] || 'Untitled', // shared by versions of the same game
     owned: /^(true|yes|y|1|x)$/i.test(row['Owned'] || ''),
     genres,
     extras,
@@ -99,6 +110,10 @@ function toGame(row, id, ratingNames, spelling) {
     time: minutes(row['Est. Duration']),
     timeText: clean(row['Est. Duration']),
     ratings: Object.fromEntries(ratingNames.map((r) => [r, number(row[r])])),
+    votes: 0, // these four are filled in by loadVotes
+    versions: 1,
+    good: 0,
+    bad: 0,
     source: clean(row['Rating Source']),
     pack: clean(row['Pack (Jackbox)']),
     comments: clean(row['Personal Comments']),
@@ -182,7 +197,7 @@ function passesBasics(g) {
   if (owned !== 'all' && g.owned !== (owned === 'yes')) return false;
 
   const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const text = `${g.name} ${g.description} ${g.comments} ${g.tags.join(' ')}`.toLowerCase();
+  const text = `${g.name} ${g.game} ${g.description} ${g.comments} ${g.tags.join(' ')}`.toLowerCase();
   if (!words.every((w) => text.includes(w))) return false;
 
   // Games with an unknown player count or length are kept, not hidden.
@@ -193,10 +208,14 @@ function passesBasics(g) {
   if (limit && g.time && g.time.high > limit) return false;
 
   // A minimum rating does hide unrated games.
-  const least = Number($('rating').value);
-  if (least && !(g.ratings['Public Rating'] >= least)) return false;
+  for (const [id, column] of [['rating', 'Public Rating'], ['group-rating', 'Group Rating']]) {
+    const least = Number($(id).value);
+    if (least && !(g.ratings[column] >= least)) return false;
+  }
 
   const pack = $('pack').value;
+  // Some Jackbox games were sold on their own and have no pack, so check the store link too.
+  if (pack === 'not-jackbox') return !g.pack && !isJackboxLink(g.store);
   return !pack || g.pack === pack;
 }
 
@@ -210,7 +229,9 @@ function passesTags(g) {
 
 /* ---------- Drawing the list ---------- */
 
-function ratingCell(value, label) {
+const votesText = (n) => `${n} vote${n === 1 ? '' : 's'}`;
+
+function ratingCell(value, label, votes) {
   const td = el('td', { className: 'num' });
   td.dataset.label = label;
   if (value === null) td.append(el('span', { className: 'none', textContent: '–', title: 'Not rated' }));
@@ -218,6 +239,7 @@ function ratingCell(value, label) {
     const bar = el('span', { className: 'bar' });
     bar.style.setProperty('--fill', `${Math.max(0, Math.min(10, value)) * 10}%`);
     td.append(el('span', { className: 'score', textContent: value.toFixed(1) }), bar);
+    if (votes) td.append(el('span', { className: 'votes', textContent: votesText(votes) }));
   }
   return td;
 }
@@ -236,7 +258,7 @@ function gameRow(g, spelling) {
     el('td', { className: 'taglist' }, ...g.genres.map((t) => el('span', { className: 'tag', textContent: spelling.get(t) }))),
     infoCell(playersText(g), 'Players'),
     infoCell(g.timeText, 'Length'),
-    ...state.columns.filter((c) => c.rating).map((c) => ratingCell(g.ratings[c.key], c.label)),
+    ...state.columns.filter((c) => c.rating).map((c) => ratingCell(g.ratings[c.key], c.label, c.key === 'Group Rating' ? g.votes : 0)),
     infoCell(g.pack, 'Pack'));
 
   tr.addEventListener('click', () => {
@@ -255,12 +277,19 @@ function detailRow(g) {
   info.append(el('p', { className: g.description ? '' : 'none', textContent: g.description || 'No description yet.' }));
   if (g.extras.length) info.append(el('p', { className: 'extras' }, ...g.extras.map((t) => el('span', { className: 'tag', textContent: state.spelling.get(t) }))));
   if (g.comments) info.append(el('p', { className: 'comment' }, el('strong', { textContent: 'Our notes: ' }), g.comments));
+  if (g.good + g.bad) info.append(el('p', {}, el('strong', { textContent: 'This website: ' }), `${g.good} good, ${g.bad} bad`));
+  if (g.votes && g.versions > 1) info.append(el('p', { className: 'source', textContent: `Group rating combines votes for every version of ${g.game}.` }));
   if (g.source) info.append(el('p', { className: 'source', textContent: `Public rating source: ${g.source}` }));
 
   const link = (href, text) => el('a', { href, textContent: text, target: '_blank', rel: 'noopener noreferrer' });
   const links = el('p', { className: 'links' });
-  if (g.store) links.append(link(g.store, /jackboxgames\.com/.test(g.store) ? 'Jackbox page' : 'Open website'));
+  if (g.store) links.append(link(g.store, isJackboxLink(g.store) ? 'Jackbox page' : 'Open website'));
   if (g.steam) links.append(link(g.steam, 'Steam page'));
+  if (RATING_FORM) {
+    const rate = link(RATING_FORM + encodeURIComponent(g.name), 'Rate this game');
+    rate.className = 'rate';
+    links.prepend(rate);
+  }
   if (links.childNodes.length) info.append(links);
 
   const box = el('div', { className: 'detail-box' }, info);
@@ -337,6 +366,50 @@ $('viewer').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') showPicture(viewer.at + 1);
 });
 
+/* ---------- Friends' votes ---------- */
+
+const nameKey = (name) => name.toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Reads the Game, Average and Votes columns, plus Good and Bad if they're there.
+// The sheet has one row per Name. Ratings are combined for every version of a game;
+// Good and Bad stay with the version they were given to.
+// If this fails, the page keeps the Group Ratings from GamesList.csv.
+async function loadVotes(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`error ${response.status}`);
+    const { headers, records } = parseCSV(decode(await response.arrayBuffer()));
+    if (!['Game', 'Average', 'Votes'].every((h) => headers.includes(h))) throw new Error('it needs Game, Average and Votes columns');
+    const entries = new Map(state.games.map((g) => [nameKey(g.name), g]));
+    const totals = new Map();
+    for (const g of state.games) g.good = g.bad = 0;
+    for (const r of records) {
+      const entry = entries.get(nameKey(r['Game']));
+      if (entry) {
+        entry.good += number(r['Good']) || 0;
+        entry.bad += number(r['Bad']) || 0;
+      }
+      const average = number(r['Average']), votes = number(r['Votes']);
+      if (average === null || !votes) continue;
+      const key = nameKey(entry ? entry.game : r['Game']);
+      const total = totals.get(key) || { sum: 0, votes: 0 };
+      total.sum += average * votes;
+      total.votes += votes;
+      totals.set(key, total);
+    }
+    for (const g of state.games) {
+      g.versions = state.games.filter((other) => nameKey(other.game) === nameKey(g.game)).length;
+      const total = totals.get(nameKey(g.game));
+      if (!total) continue;
+      g.ratings['Group Rating'] = total.sum / total.votes;
+      g.votes = total.votes;
+    }
+    render();
+  } catch (error) {
+    console.warn(`Friends' votes couldn't be loaded: ${error.message}`);
+  }
+}
+
 /* ---------- Starting up ---------- */
 
 function start(buffer) {
@@ -369,6 +442,7 @@ function start(buffer) {
 
   $('filters').hidden = false;
   render();
+  if (VOTES_SHEET) loadVotes(VOTES_SHEET); // the list shows right away; votes appear when they arrive
 }
 
 $('filters').addEventListener('input', (e) => {

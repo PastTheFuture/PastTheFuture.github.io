@@ -1,0 +1,2 @@
+Put your own pictures in this folder, then type the file name (for example gartic1.png)
+in the Images column of GamesList.csv. Separate several pictures with a | character.

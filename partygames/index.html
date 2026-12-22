@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Party Games</title>
+  <meta name="description" content="A sortable, filterable list of party games.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='8' width='84' height='84' rx='20' fill='%230b6b57'/><g fill='%23fff'><circle cx='32' cy='32' r='9'/><circle cx='68' cy='32' r='9'/><circle cx='50' cy='50' r='9'/><circle cx='32' cy='68' r='9'/><circle cx='68' cy='68' r='9'/></g></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Party Games</h1>
+    <p id="count" role="status"></p>
+  </header>
+
+  <main>
+    <form id="filters" class="filters" autocomplete="off">
+      <div class="row">
+        <label class="field grow">Search
+          <input type="search" id="search" placeholder="Name, description or comment">
+        </label>
+        <fieldset class="field">
+          <legend>Collection</legend>
+          <div class="switch">
+            <label><input type="radio" name="owned" value="yes" checked><span>Owned</span></label>
+            <label><input type="radio" name="owned" value="no"><span>Not owned</span></label>
+            <label><input type="radio" name="owned" value="all"><span>All</span></label>
+          </div>
+        </fieldset>
+        <label class="field">Players
+          <input type="number" id="players" min="1" max="999" inputmode="numeric" placeholder="Any">
+        </label>
+        <label class="field">Length
+          <select id="duration">
+            <option value="">Any</option>
+            <option value="10">10 min or less</option>
+            <option value="15">15 min or less</option>
+            <option value="20">20 min or less</option>
+            <option value="30">30 min or less</option>
+          </select>
+        </label>
+        <label class="field">Public rating
+          <select id="rating">
+            <option value="">Any</option>
+            <option value="3">3 or more</option>
+            <option value="4">4 or more</option>
+            <option value="5">5 or more</option>
+            <option value="6">6 or more</option>
+            <option value="7">7 or more</option>
+            <option value="8">8 or more</option>
+          </select>
+        </label>
+        <label class="field">Jackbox pack
+          <select id="pack"><option value="">Any</option></select>
+        </label>
+      </div>
+
+      <fieldset class="tags">
+        <legend class="sr">Tags</legend>
+        <div class="sentence">
+          <div class="switch" role="group" aria-label="Show or hide matching games">
+            <label><input type="radio" name="mode" value="show" checked><span>Show only</span></label>
+            <label class="danger"><input type="radio" name="mode" value="hide"><span>Hide</span></label>
+          </div>
+          <span>games with</span>
+          <div class="switch" role="group" aria-label="Match any or all selected tags">
+            <label><input type="radio" name="match" value="any" checked><span>any (OR)</span></label>
+            <label><input type="radio" name="match" value="all"><span>all (AND)</span></label>
+          </div>
+          <span>of these tags</span>
+        </div>
+        <h2 class="group">Genre</h2>
+        <div id="genre-chips" class="chips"></div>
+        <details id="extra-group" open>
+          <summary class="group">Style and features<span id="extra-picked"></span></summary>
+          <div id="extra-chips" class="chips"></div>
+        </details>
+      </fieldset>
+
+      <div class="row foot">
+        <label class="field sort-field">Sort by
+          <select id="sort"></select>
+        </label>
+        <button type="reset" class="plain">Reset filters</button>
+      </div>
+    </form>
+
+    <table id="games">
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+    <div id="message" class="message" hidden></div>
+  </main>
+
+  <dialog id="viewer" aria-label="Picture viewer">
+    <img id="viewer-img" alt="">
+    <div class="viewer-bar">
+      <button type="button" id="prev">Previous</button>
+      <span id="viewer-pos"></span>
+      <button type="button" id="next">Next</button>
+      <button type="button" id="close">Close</button>
+    </div>
+  </dialog>
+
+  <noscript>This page needs JavaScript to show the list.</noscript>
+  <script src="app.js"></script>
+</body>
+</html>

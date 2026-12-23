@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const state = { games: [], columns: [], tags: new Set(), sort: 'name', dir: 1, open: new Set() };
 
 // The averages tab of the votes spreadsheet, published to the web as CSV (see README.md).
-// It fills in the Group Rating column. Leave it as '' to only use GamesList.csv.
+// It fills in the Group Rating column. Leave it as '' to remove that column.
 const VOTES_SHEET = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQAGINaZXNIBrKqEqINr2BJG8ur-F0ZpaVPy-um-JbHun46tMHx3k5-aHA6qCdR-b8vZbvDTfXTMl4L/pub?gid=1493640748&single=true&output=csv';
 
 /* ---------- Reading the spreadsheet ---------- */
@@ -84,13 +84,11 @@ function pictures(row, steam) {
 }
 
 function toGame(row, id, ratingNames, spelling) {
-  const readTags = (column) => clean(row[column]).split(',').map((t) => t.trim()).filter(Boolean).map((t) => {
+  const tags = clean(row['Tags']).split(',').map((t) => t.trim()).filter(Boolean).map((t) => {
     const key = t.toLowerCase(); // "Fill-In-The-Blank" and "Fill-in-the-blank" are the same tag
     if (!spelling.has(key)) spelling.set(key, t);
     return key;
   });
-  const genres = [...new Set(readTags('Genre Tags'))];
-  const extras = [...new Set(readTags('Extra Tags'))].filter((t) => !genres.includes(t));
   const steam = safeUrl(row['Steam Store']);
   const max = clean(row['Max Players']);
   return {
@@ -98,9 +96,7 @@ function toGame(row, id, ratingNames, spelling) {
     name: row['Name'] || 'Untitled', // unique, and what the rating form sends
     game: clean(row['Game']) || row['Name'] || 'Untitled', // shared by versions of the same game
     owned: /^(true|yes|y|1|x)$/i.test(row['Owned'] || ''),
-    genres,
-    extras,
-    tags: [...genres, ...extras], // both kinds can be filtered
+    tags: [...new Set(tags)],
     store: safeUrl(row['Store Page']),
     steam,
     min: number(row['Min Players']),
@@ -130,6 +126,22 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+const link = (href, text) => el('a', { href, textContent: text, target: '_blank', rel: 'noopener noreferrer' });
+
+// Turns <a href="https://...">text</a> and plain web addresses into links.
+// Any other HTML is shown as ordinary text.
+function withLinks(text) {
+  const parts = [];
+  let at = 0;
+  for (const m of text.matchAll(/<a\s[^>]*?href\s*=\s*["']?([^"'\s>]+)[^>]*>(.*?)<\/a>|https?:\/\/[^\s<>"]*[^\s<>".,;:!?)']/gi)) {
+    const href = safeUrl(m[1] || m[0]);
+    if (!href) continue;
+    parts.push(text.slice(at, m.index), link(href, m[2] || m[1] || m[0]));
+    at = m.index + m[0].length;
+  }
+  return [...parts, text.slice(at)];
+}
+
 function playersText(g) {
   if (!g.minText && !g.maxText) return '';
   if (g.minText === g.maxText) return g.minText;
@@ -141,7 +153,7 @@ function playersText(g) {
 function buildColumns(ratingNames) {
   state.columns = [
     { key: 'name', label: 'Game', dir: 1, value: (g) => g.name.toLowerCase() },
-    { key: 'tags', label: 'Tags', dir: 1, value: (g) => g.genres.join(', ') || null },
+    { key: 'tags', label: 'Tags', dir: 1, value: (g) => g.tags.join(', ') || null },
     { key: 'players', label: 'Players', dir: 1, value: (g) => g.min ?? g.max, then: (g) => g.max ?? 0 },
     { key: 'time', label: 'Length', dir: 1, value: (g) => g.time && g.time.low, then: (g) => (g.time ? g.time.high : 0) },
     ...ratingNames.map((r) => ({
@@ -250,12 +262,18 @@ function infoCell(text, label) {
   return td;
 }
 
-function gameRow(g, spelling) {
+const TAGS_IN_ROW = 3; // the rest show when the game is opened
+
+const tagNodes = (tags) => tags.map((t) => el('span', { className: 'tag', textContent: state.spelling.get(t) }));
+
+function gameRow(g) {
+  const more = g.tags.length - TAGS_IN_ROW;
   const toggle = el('button', { type: 'button', className: 'toggle' }, g.name);
   toggle.setAttribute('aria-expanded', state.open.has(g.id));
   const tr = el('tr', { className: 'game' + (state.open.has(g.id) ? ' open' : '') },
     el('td', { className: 'name' }, toggle, g.owned ? null : el('span', { className: 'unowned', textContent: 'Not owned' })),
-    el('td', { className: 'taglist' }, ...g.genres.map((t) => el('span', { className: 'tag', textContent: spelling.get(t) }))),
+    el('td', { className: 'taglist' }, ...tagNodes(g.tags.slice(0, TAGS_IN_ROW)),
+      more > 0 ? el('span', { className: 'more', textContent: `+${more} more` }) : null),
     infoCell(playersText(g), 'Players'),
     infoCell(g.timeText, 'Length'),
     ...state.columns.filter((c) => c.rating).map((c) => ratingCell(g.ratings[c.key], c.label, c.key === 'Group Rating' ? g.votes : 0)),
@@ -274,14 +292,13 @@ function gameRow(g, spelling) {
 
 function detailRow(g) {
   const info = el('div', { className: 'info' });
-  info.append(el('p', { className: g.description ? '' : 'none', textContent: g.description || 'No description yet.' }));
-  if (g.extras.length) info.append(el('p', { className: 'extras' }, ...g.extras.map((t) => el('span', { className: 'tag', textContent: state.spelling.get(t) }))));
-  if (g.comments) info.append(el('p', { className: 'comment' }, el('strong', { textContent: 'Our notes: ' }), g.comments));
+  info.append(el('p', { className: g.description ? '' : 'none' }, ...withLinks(g.description || 'No description yet.')));
+  if (g.tags.length > TAGS_IN_ROW) info.append(el('p', { className: 'all-tags' }, ...tagNodes(g.tags)));
+  if (g.comments) info.append(el('p', { className: 'comment' }, el('strong', { textContent: 'Our notes: ' }), ...withLinks(g.comments)));
   if (g.good + g.bad) info.append(el('p', {}, el('strong', { textContent: 'This website: ' }), `${g.good} good, ${g.bad} bad`));
   if (g.votes && g.versions > 1) info.append(el('p', { className: 'source', textContent: `Group rating combines votes for every version of ${g.game}.` }));
   if (g.source) info.append(el('p', { className: 'source', textContent: `Public rating source: ${g.source}` }));
 
-  const link = (href, text) => el('a', { href, textContent: text, target: '_blank', rel: 'noopener noreferrer' });
   const links = el('p', { className: 'links' });
   if (g.store) links.append(link(g.store, isJackboxLink(g.store) ? 'Jackbox page' : 'Open website'));
   if (g.steam) links.append(link(g.steam, 'Steam page'));
@@ -316,7 +333,7 @@ function render() {
   const shown = basics.filter(passesTags).sort(compare);
 
   $('body').replaceChildren(...shown.flatMap((g) => (
-    state.open.has(g.id) ? [gameRow(g, state.spelling), detailRow(g)] : [gameRow(g, state.spelling)])));
+    state.open.has(g.id) ? [gameRow(g), detailRow(g)] : [gameRow(g)])));
   $('games').hidden = !shown.length;
   $('count').textContent = `Showing ${shown.length} of ${state.games.length} games`;
   $('message').hidden = shown.length > 0;
@@ -328,14 +345,20 @@ function render() {
   }
   $('sort').value = `${state.sort}|${state.dir}`;
 
+  // The number on each tag:
+  // AND: games that have it plus every selected tag (what picking it would leave, or hide).
+  // OR, showing: all games that have it. OR, hiding: games with it that aren't hidden yet.
+  const matchAll = radio('match') === 'all';
+  const counted = matchAll ? basics.filter((g) => [...state.tags].every((t) => g.tags.includes(t)))
+    : radio('mode') === 'hide' ? shown : basics;
   for (const chip of document.querySelectorAll('.chip')) {
-    const n = basics.filter((g) => g.tags.includes(chip.dataset.tag)).length;
+    const from = !matchAll && state.tags.has(chip.dataset.tag) ? basics : counted;
+    const n = from.filter((g) => g.tags.includes(chip.dataset.tag)).length;
     chip.querySelector('.n').textContent = n;
     chip.classList.toggle('empty', !n);
     chip.setAttribute('aria-pressed', state.tags.has(chip.dataset.tag));
   }
-  const picked = $('extra-chips').querySelectorAll('[aria-pressed="true"]').length;
-  $('extra-picked').textContent = picked ? ` (${picked} selected)` : '';
+  $('tags-picked').textContent = state.tags.size ? ` (${state.tags.size} selected)` : '';
   $('filters').classList.toggle('hiding', radio('mode') === 'hide');
 }
 
@@ -373,7 +396,7 @@ const nameKey = (name) => name.toLowerCase().replace(/\s+/g, ' ').trim();
 // Reads the Game, Average and Votes columns, plus Good and Bad if they're there.
 // The sheet has one row per Name. Ratings are combined for every version of a game;
 // Good and Bad stay with the version they were given to.
-// If this fails, the page keeps the Group Ratings from GamesList.csv.
+// If this fails, the Group column stays empty and the rest of the page still works.
 async function loadVotes(url) {
   try {
     const response = await fetch(url);
@@ -415,7 +438,10 @@ async function loadVotes(url) {
 function start(buffer) {
   const { headers, records } = parseCSV(decode(buffer));
   if (!headers.includes('Name')) throw new Error('The file has no "Name" column.');
-  const ratingNames = headers.filter((h) => /Rating$/.test(h)); // any "... Rating" column gets shown
+  // Any "... Rating" column gets shown. Group Rating comes from friends' votes, not the CSV.
+  const ratingNames = headers.filter((h) => /Rating$/.test(h) && h !== 'Group Rating');
+  if (VOTES_SHEET) ratingNames.splice(ratingNames.indexOf('Public Rating') + 1, 0, 'Group Rating');
+  else $('group-rating').parentElement.style.display = 'none';
   state.spelling = new Map();
   state.games = records.map((r, i) => toGame(r, i, ratingNames, state.spelling));
   buildColumns(ratingNames);
@@ -424,7 +450,6 @@ function start(buffer) {
     .sort((a, b) => packOrder(a) - packOrder(b) || a.localeCompare(b));
   $('pack').append(...packs.map((p) => el('option', { value: p, textContent: p })));
 
-  const genres = new Set(state.games.flatMap((g) => g.genres));
   const tags = [...state.spelling.keys()].sort((a, b) => a.localeCompare(b));
   const makeChip = (t) => {
     const chip = el('button', { type: 'button', className: 'chip' }, state.spelling.get(t), el('span', { className: 'n' }));
@@ -435,10 +460,8 @@ function start(buffer) {
     });
     return chip;
   };
-  $('genre-chips').replaceChildren(...tags.filter((t) => genres.has(t)).map(makeChip));
-  $('extra-chips').replaceChildren(...tags.filter((t) => !genres.has(t)).map(makeChip));
-  $('extra-group').open = !matchMedia('(max-width: 900px)').matches; // starts folded on phones
-  $('extra-group').hidden = !$('extra-chips').childNodes.length;
+  $('tag-chips').replaceChildren(...tags.map(makeChip));
+  $('tag-group').open = !matchMedia('(max-width: 900px)').matches; // starts folded on phones
 
   $('filters').hidden = false;
   render();

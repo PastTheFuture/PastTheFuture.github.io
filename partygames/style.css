@@ -131,7 +131,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .detail-box { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; align-items: start; }
 .info { max-width: 60ch; }
 .info p { margin: 0 0 12px; }
-.info .extras { margin-bottom: 10px; }
+.info .all-tags { margin-bottom: 10px; }
+.more { font-size: 0.8125rem; color: var(--soft); white-space: nowrap; }
 .game .tag { background: var(--bg); }
 .detail .tag { background: transparent; border: 1px solid var(--line); }
 .source { color: var(--soft); font-size: 0.875rem; }

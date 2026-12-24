@@ -214,5 +214,84 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px
 .review .qa { margin-top: .6rem; }
 .review .qa p { overflow-wrap: anywhere; }
 
-.footer { display: flex; justify-content: space-between; gap: 1rem; color: var(--soft); font-size: .9rem; }
+.footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; color: var(--soft); font-size: .9rem; }
 .footer a { color: inherit; }
+
+/* ---------------------------------------------------------------- Fixed screens */
+
+/* Pulling down a list must not reload the page. */
+html:has(body.fitted) { overflow: hidden; overscroll-behavior: none; }
+body.fitted {
+  position: fixed;
+  top: var(--view-top);
+  right: 0;
+  left: 0;
+  height: var(--view-height);
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.fitted #header { padding-top: .4rem; }
+.fitted #screen { position: relative; min-height: 0; gap: .6rem; padding: .5rem .8rem .8rem; }
+/* The bottom is where people type and tap. */
+.fitted #toast { top: 4rem; bottom: auto; }
+
+/* ---------------------------------------------------------------- Emoji */
+
+.emoji { display: block; width: 1.9rem; height: 1.9rem; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; pointer-events: none; }
+
+.answer { display: block; font-size: 1.3rem; font-weight: 800; }
+
+.topic { display: flex; align-items: center; gap: .7rem; padding: .5rem .8rem; border-radius: .7rem; background: var(--panel); }
+.topic strong { display: block; font-size: 1.2rem; overflow-wrap: anywhere; }
+.topic small { color: var(--soft); }
+.result { padding: .5rem 0; text-align: center; }
+.result h1 { color: var(--accent); font-size: 2.1rem; }
+
+.thread { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.thread-box { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; }
+/* The first messages sit at the bottom, near the text box. */
+.thread-list { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: .5rem; padding: .3rem 0; }
+.new-messages { position: absolute; bottom: .4rem; left: 50%; transform: translateX(-50%); padding: .5rem .9rem; border-radius: 2rem; box-shadow: 0 .2rem .7rem #0008; font-size: 1rem; white-space: nowrap; }
+
+.message { display: flex; align-items: flex-end; gap: .5rem; max-width: 92%; }
+.message.mine { align-self: flex-end; }
+.message .icon { width: 2rem; height: 2rem; padding: .2rem; }
+.said { min-width: 0; }
+.said > small { display: block; margin-left: .7rem; color: var(--soft); font-size: .85rem; }
+.bubble { position: relative; width: fit-content; padding: .5rem .85rem; border-radius: 1.1rem 1.1rem 1.1rem .3rem; background: #24505f; color: var(--text); font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.mine .bubble { margin-left: auto; border-radius: 1.1rem 1.1rem .3rem 1.1rem; background: #2f6fb5; }
+.bubble.clue { display: flex; flex-wrap: wrap; gap: .25rem; padding: .55rem .7rem; background: var(--text); }
+.reaction { position: absolute; right: -.7rem; bottom: -.5rem; padding: .15rem; border-radius: 50%; background: var(--bg); }
+.mine .reaction { right: auto; left: -.7rem; }
+.reaction .emoji { width: 1.3rem; height: 1.3rem; }
+
+.guess-bar { display: flex; gap: .5rem; }
+.guess-bar input { flex: 1; min-width: 0; padding: .7rem .8rem; }
+
+.my-answer { font-size: 1.05rem; line-height: 1.2; }
+.sentence-bar { display: flex; align-items: center; gap: .5rem; }
+.sentence-bar > button { flex: none; padding: .8rem 1rem; }
+.sentence { flex: 1; min-width: 0; display: flex; align-items: center; gap: .1rem; height: 3.2rem; padding: 0 .4rem; border: 2px solid var(--line); border-radius: .7rem; background: var(--panel); }
+.sentence:has(.word) { background: var(--text); }
+/* Eight always fit in one row. */
+.word { flex: 0 1 2.3rem; min-width: 0; height: 100%; padding: .1rem; background: none; }
+.word .emoji { width: 100%; height: 100%; object-fit: contain; }
+
+.emoji-grid { flex: 1; min-height: 0; max-height: 30rem; display: grid; gap: .35rem; touch-action: manipulation; }
+/* Light, because many emoji are nearly black. */
+.grid-tile { min-width: 0; min-height: 0; padding: .25rem; border: 4px solid transparent; background: var(--text); background-clip: padding-box; touch-action: none; }
+.grid-tile .emoji { width: 100%; height: 100%; object-fit: contain; transition: opacity .15s; }
+.grid-tile.used { border-color: var(--accent); }
+.grid-tile.empty { background-color: var(--panel); }
+.grid-tile.blinking .emoji { animation: blink .2s linear infinite alternate; }
+.grid-tile.empty .emoji { opacity: 0; transition: none; }
+@keyframes blink { from { opacity: .9; } to { opacity: .15; } }
+
+.drawer-button { display: flex; align-items: center; gap: .6rem; min-height: 3.6rem; margin-top: auto; background: var(--panel); text-align: left; }
+.latest { flex: 1; min-width: 0; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.unread { flex: none; min-width: 1.8rem; padding: .1rem .5rem; border-radius: 1rem; background: var(--accent); color: var(--on-accent); font-weight: 800; text-align: center; }
+/* Covers the grid. The clock, the sentence and the button that closes it stay in reach. */
+.drawer { position: absolute; right: 0; bottom: 5rem; left: 0; z-index: 1; display: flex; height: calc(var(--view-height) * .6 - 5rem); padding: .6rem .8rem; border-top: 3px solid var(--accent); border-radius: 1rem 1rem 0 0; background: var(--bg); box-shadow: 0 -.5rem 1.5rem #000a; }
+.reactions { display: flex; gap: .5rem; padding-left: 2.5rem; }
+.reactions button { padding: .45rem .7rem; background: var(--panel); border: 2px solid var(--line); }

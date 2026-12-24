@@ -1,0 +1,4 @@
+Emoji images: Twemoji 17.0.3, by jdecked and other contributors, originally by Twitter, Inc.
+https://github.com/jdecked/twemoji
+License: CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/
+The images are unchanged, only packed into one file.

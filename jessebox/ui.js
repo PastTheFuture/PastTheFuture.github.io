@@ -73,6 +73,69 @@ window.Jessebox = { games: {} };
     return image;
   };
 
+  // ---------------------------------------------------------------- Emoji pictures
+
+  // All of them come in one file, so none has to load in the middle of a game.
+  // tools/update-emoji.ps1 explains what is in it.
+  const EMOJI_RETRY_MS = 3000;
+  const emojiUrls = {};
+  let emojiIndex = null;
+  let emojiPack = null;
+  let emojiWaiting = new Map(); // images made before the file was here
+
+  J.loadEmoji = async function () {
+    while (!emojiPack) {
+      try {
+        const response = await fetch("emoji/twemoji.bin");
+        if (!response.ok) throw new Error(String(response.status));
+        const bytes = await response.arrayBuffer();
+        const size = new DataView(bytes).getUint32(0, true);
+        emojiIndex = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, size)));
+        emojiPack = new Blob([bytes]).slice(4 + size);
+      } catch (e) {
+        await new Promise(resolve => setTimeout(resolve, EMOJI_RETRY_MS));
+      }
+    }
+    emojiWaiting.forEach((id, image) => J.setEmoji(image, id));
+    emojiWaiting = new Map();
+  };
+
+  // IDs are the character codes in hex, like "1f468-200d-1f680".
+  J.setEmoji = function (image, id) {
+    image.alt = id ? String.fromCodePoint(...id.split("-").map(code => parseInt(code, 16))) : "";
+    if (!emojiPack) { emojiWaiting.set(image, id); return; }
+    const place = id && emojiIndex[id];
+    if (!place) { image.removeAttribute("src"); return; }
+    if (!emojiUrls[id])
+      emojiUrls[id] = URL.createObjectURL(emojiPack.slice(place[0], place[0] + place[1], "image/png"));
+    image.src = emojiUrls[id];
+  };
+
+  J.emoji = function (id) {
+    const image = J.el("img", { class: "emoji", alt: "", draggable: "false" });
+    J.setEmoji(image, id);
+    return image;
+  };
+
+  // ---------------------------------------------------------------- Fixed screens
+
+  // Makes the current screen exactly as tall as what is visible, also with the keyboard open, so
+  // only its own lists scroll. The next screen starts out normal again.
+  J.fitScreen = function () { document.body.classList.add("fitted"); };
+
+  function measure() {
+    const visible = window.visualViewport;
+    const style = document.documentElement.style;
+    style.setProperty("--view-height", (visible ? visible.height : window.innerHeight) + "px");
+    style.setProperty("--view-top", (visible ? visible.offsetTop : 0) + "px");
+  }
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", measure);
+    visualViewport.addEventListener("scroll", measure);
+  }
+  window.addEventListener("resize", measure);
+  measure();
+
   // A text box with a submit button. Keeps what's typed on this phone and sends drafts,
   // so neither a reload nor running out of time loses it.
   // Returns { update } to call with every new view.

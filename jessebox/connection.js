@@ -56,6 +56,7 @@
       this.revision = 0;
       this.latestDraft = null;
       this.lastDraftSent = 0;
+      this.onResult = new Map();
       this.wake = () => {};
       this.wakeUp = this.wakeUp.bind(this);
       this.visibility = () => {
@@ -225,12 +226,14 @@
       return this.outbox().find(a => a.phaseId === phaseId && a.type === type) || null;
     }
 
-    // Saved before sending and only removed once the server answers.
-    act(phaseId, type, data) {
+    // Saved before sending and only removed once the server answers. onResult(result) is optional,
+    // and doesn't survive a reload.
+    act(phaseId, type, data, onResult) {
       if (this.pending(phaseId, type)) return;
       const action = { actionId: randomId(), phaseId, type, data };
       J.store.set("outbox", this.outbox().concat(action));
       this.latestDraft = null;
+      if (onResult) this.onResult.set(action.actionId, onResult);
       this.events.onPending();
       this.send(action);
     }
@@ -247,6 +250,9 @@
       }
       J.store.set("outbox", this.outbox().filter(a => a.actionId !== action.actionId));
       if (!result.ok) J.toast(result.error);
+      const onResult = this.onResult.get(action.actionId);
+      this.onResult.delete(action.actionId);
+      if (onResult) onResult(result);
       this.events.onPending();
     }
 

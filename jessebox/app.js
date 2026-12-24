@@ -24,6 +24,7 @@
     if (key === mountedKey) return;
     mountedKey = key;
     screen.replaceChildren();
+    document.body.classList.remove("fitted"); // until the new screen asks for it
     screen.classList.toggle("middle", middle);
     updateScreen = build(screen) || null;
     window.scrollTo(0, 0);
@@ -41,6 +42,7 @@
   function footer() {
     return el("p", { class: "footer" },
       el("a", { href: "icons/credits.txt", target: "_blank", rel: "noopener", text: "Icon credits" }),
+      el("a", { href: "emoji/credits.txt", target: "_blank", rel: "noopener", text: "Emoji: Twemoji, CC-BY 4.0" }),
       el("span", { text: "Version " + window.JESSEBOX_VERSION + " (" + window.JESSEBOX_BUILD + ")" }));
   }
 
@@ -183,12 +185,12 @@
       const phaseId = s.phaseId;
       const api = {
         phaseId,
-        act: (type, data) => connection.act(phaseId, type, data),
+        act: (type, data, onResult) => connection.act(phaseId, type, data, onResult),
         draft: data => connection.draft(phaseId, data),
         isPending: type => connection.pending(phaseId, type)
       };
-      const update = J.games[s.gameId].create(s.screen, c, api, s.view);
-      return latest => update(latest.view, latest.you);
+      const update = J.games[s.gameId].create(s.screen, c, api, s.view, s.you);
+      return latest => update(latest.view, latest.you, latest);
     });
   }
 
@@ -224,6 +226,7 @@
     } else if (snapshot.pause.paused) {
       const seconds = Math.ceil((resumeAt - performance.now()) / 1000);
       if (resumeAt && seconds > 0) text = "Back in " + seconds + "...";
+      else if (snapshot.pause.waitingFor) text = "Paused until " + snapshot.pause.waitingFor + " is back";
       else text = snapshot.pause.auto ? "Paused while people reconnect" : "Paused by the host";
     }
     banner.hidden = !text;
@@ -323,6 +326,7 @@
       showMessage("failed", "Couldn't load the page", "Check your connection and try again.", "Refresh", () => location.reload());
       return;
     }
+    J.loadEmoji(); // goes on in the background
     const wanted = new URLSearchParams(location.search).get("server");
     const address = J.parseAddress(wanted);
     if (address) connect(address);

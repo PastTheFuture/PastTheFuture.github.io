@@ -198,10 +198,10 @@
         J.el("div", { class: "poem" }, ...lines),
         J.el("div", { class: "desk-bar" }, count, submit)),
       status,
+      J.el("p", { class: "soft", text: "Drag words in your line to rearrange them, or drag them off to remove them." }),
       handBox, reroll,
       J.el("p", { class: "soft", text: "Little words, use as many as you like:" }),
-      glueBox,
-      J.el("p", { class: "soft", text: "Drag words in your line to move them, or drag them off to remove them." }));
+      glueBox);
 
     function tileButton(tile) {
       const button = J.el("button", { class: "tile", onclick: () => add(tile) },

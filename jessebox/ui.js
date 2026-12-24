@@ -95,11 +95,22 @@ window.Jessebox = { games: {} };
     // Restored text the server may never have received.
     if (box.value && box.value !== options.draft) api.draft({ text: box.value });
 
+    // Ready to type right away. Not on phones, where it would pop up the keyboard over the question.
+    function focus() {
+      if (box.disabled || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+      box.focus({ preventScroll: true });
+      box.setSelectionRange(box.value.length, box.value.length);
+    }
+
     options.container.append(box, count, button, status);
+    let wasDisabled = true;
     return {
       update(done) {
         const pending = api.isPending(options.action);
-        box.disabled = button.disabled = done || pending;
+        box.disabled = button.disabled = !!(done || pending);
+        // At the start, and after a refused answer.
+        if (wasDisabled && !box.disabled) focus();
+        wasDisabled = box.disabled;
         status.textContent = done ? "Got it! Waiting for the others." : pending ? "Sending..." : "";
       }
     };

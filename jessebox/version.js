@@ -2,4 +2,4 @@
 // The server reads this same file and turns away pages with a different version.
 window.JESSEBOX_VERSION = "3";
 // publish-web.ps1 replaces this with the date and time.
-window.JESSEBOX_BUILD = "Dec 23, 21:53";
+window.JESSEBOX_BUILD = "Dec 23, 22:44";

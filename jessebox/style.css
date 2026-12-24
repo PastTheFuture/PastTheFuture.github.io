@@ -177,6 +177,22 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px
 /* Shows where the word will land, without pushing the others around. */
 .marker { align-self: stretch; width: 4px; margin: 0 calc(-.2rem - 2px); border-radius: 2px; background: var(--text); }
 
+.chip small { margin-right: .4rem; font-weight: 600; opacity: .75; }
+/* A place nobody has been picked for yet. */
+.slot { padding: .25rem .7rem; border: 2px dashed var(--line); border-radius: .5rem; color: var(--soft); font-size: .95rem; }
+.desk-bar .line { flex: 1; margin: 0 .6rem 0 -.4rem; }
+
+.lettered { display: flex; align-items: center; gap: .8rem; }
+.lettered .poem, .lettered .text { flex: 1; min-width: 0; }
+.choice.lettered { padding: .7rem .8rem; }
+.letter {
+  flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  color: #17242a; font-size: 1.5rem; font-weight: 900;
+}
+.place { flex: none; min-width: 2.2rem; color: var(--accent); font-weight: 800; text-align: right; }
+.choice:disabled .place { color: var(--soft); font-weight: 600; }
+.choice.picked .place { color: var(--accent); font-weight: 800; }
+
 .tiles { display: flex; flex-wrap: wrap; gap: .5rem; }
 .tile { display: flex; align-items: baseline; gap: .4rem; padding: .6rem .8rem; background: var(--panel); border: 2px solid var(--line); color: var(--text); font-weight: 700; }
 .tile small { color: var(--soft); font-weight: 400; }

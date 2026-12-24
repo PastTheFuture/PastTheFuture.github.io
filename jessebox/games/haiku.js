@@ -61,10 +61,12 @@
 
   // ---------------------------------------------------------------- The line being built
 
-  // Words in a row. Drag one to move it, or off the line to remove it.
-  // With a keyboard: arrow keys move, Delete removes.
-  function lineEditor(onChange) {
-    const row = J.el("div", { class: "line", role: "list", "aria-label": "Your line" });
+  // Chips in a row: the words of a line, or the picks of a vote. Drag one to move it, or off
+  // the row to remove it. With a keyboard: arrow keys move, Delete removes.
+  // Options: { label, onChange, empty (text for an empty row), slots (names for the places, if limited) }
+  function chipRow(options) {
+    const slots = options.slots || [];
+    const row = J.el("div", { class: "line", role: "list", "aria-label": options.label });
     const marker = J.el("span", { class: "marker" });
     let tiles = [];
     let enabled = true;
@@ -72,12 +74,15 @@
 
     function render(focusIndex) {
       row.replaceChildren(...tiles.map((tile, index) => {
-        const chip = J.el("span", { class: "chip", role: "listitem", text: tile.show, tabindex: enabled ? "0" : "-1" });
+        const chip = J.el("span", { class: "chip", role: "listitem", tabindex: enabled ? "0" : "-1" },
+          slots[index] && J.el("small", { text: slots[index] }), J.el("span", { text: tile.show }));
+        if (tile.color) chip.style.background = tile.color;
         chip.addEventListener("pointerdown", e => start(e, chip, index));
         chip.addEventListener("keydown", e => key(e, index));
         return chip;
       }));
-      if (!tiles.length) row.append(J.el("span", { class: "soft", text: "Tap words below" }));
+      slots.slice(tiles.length).forEach(name => row.append(J.el("span", { class: "slot", text: name })));
+      if (!tiles.length && options.empty) row.append(J.el("span", { class: "soft", text: options.empty }));
       if (focusIndex >= 0 && row.children[focusIndex]) row.children[focusIndex].focus();
     }
 
@@ -85,7 +90,7 @@
       const [tile] = tiles.splice(from, 1);
       if (to !== null) tiles.splice(to, 0, tile);
       render();
-      onChange();
+      options.onChange();
     }
 
     function key(e, index) {
@@ -131,7 +136,8 @@
         return e.clientY > r.bottom || (e.clientY >= r.top && e.clientX > r.left + r.width / 2);
       }).length;
       if (drag.to < others.length) others[drag.to].before(marker);
-      else row.append(marker);
+      else if (others.length) others[others.length - 1].after(marker);
+      else row.prepend(marker);
     }
 
     function finish() {
@@ -173,7 +179,7 @@
     const known = new Map();
     view.glue.forEach(t => known.set(t.word, t));
 
-    const editor = lineEditor(changed);
+    const editor = chipRow({ label: "Your line", empty: "Tap words below", onChange: changed });
     const count = J.el("strong", { class: "count", role: "status" });
     const submit = J.el("button", { text: "Submit", onclick: send });
     const status = J.el("p", { class: "soft", role: "status" });
@@ -276,21 +282,107 @@
 
   // ---------------------------------------------------------------- Voting and results
 
+  const PLACES = ["1st", "2nd", "3rd", "4th", "5th"];
+
+  function letterBadge(haiku) {
+    const badge = J.el("strong", { class: "letter", text: haiku.letter });
+    badge.style.background = "#" + haiku.color;
+    return badge;
+  }
+
   function voteView(container, api, view) {
     if (view.stage) container.append(J.el("p", { class: "soft", text: view.stage }));
     if (!view.canVote) {
       container.append(
-        J.el("h1", { text: view.stage === "Face-off" ? "You're in the face-off!" : "Nothing to vote on" }),
+        J.el("h1", { text: view.duelPoints ? "You're in the duel!" : "Nothing to vote on" }),
         J.el("p", { class: "soft", text: "Sit tight while the others vote." }),
-        ...view.choices.map(c => poem(c.lines, c.mine && J.el("small", { class: "soft", text: "Yours" }))));
+        ...view.choices.map(c => J.el("div", { class: "lettered" }, letterBadge(c),
+          poem(c.lines, c.mine && J.el("small", { class: "soft", text: "Yours" })))));
       return null;
     }
-    container.append(J.el("h1", { text: "Pick your favorite" }));
-    const list = J.voteList(api, {
-      container, action: "vote",
-      choices: view.choices.map(c => ({ id: c.id, text: c.lines.join("\n"), mine: c.mine }))
+
+    const only = view.picks === 1;
+    const known = new Map(view.choices.map(c => [c.id, { id: c.id, show: c.letter, color: "#" + c.color }]));
+    let done = false;
+
+    const picks = chipRow({
+      label: "Your picks, best first",
+      slots: PLACES.slice(0, view.picks), onChange: changed
     });
-    return (v, you) => list.update(you.done, v.myVote);
+    const submit = J.el("button", { text: "Submit", onclick: send });
+    const status = J.el("p", { class: "soft", role: "status" });
+    const cards = view.choices.map(c => {
+      const place = J.el("span", { class: "place" });
+      const card = J.el("button", { class: "choice lettered", onclick: () => toggle(c.id) },
+        letterBadge(c), J.el("span", { class: "text", text: c.lines.join("\n") }), place);
+      if (c.mine) place.textContent = "Yours";
+      return { choice: c, card, place };
+    });
+    container.append(
+      // Stays in view while scrolling through the haiku.
+      J.el("div", { class: "desk" }, J.el("div", { class: "desk-bar" }, picks.row, submit)),
+      status,
+      J.el("p", { class: "soft", text: only
+        ? "Tap your favorite. " + (view.duelPoints
+          ? "Whoever wins the duel wins the game, and " + view.duelPoints + " points."
+          : "It gets " + view.points[0] + " points.")
+        : "Tap your favorites, best first. They get " + view.points.slice(0, view.picks).join(", ")
+          + " points. Drag the letters above to reorder them, or off the bar to remove them." }),
+      J.el("div", { class: "choices" }, ...cards.map(c => c.card)));
+
+    function ids() { return picks.tiles.map(t => t.id); }
+
+    function toggle(id) {
+      const chosen = ids();
+      if (chosen.includes(id)) use(chosen.filter(other => other !== id));
+      else if (only) use([id]);
+      else if (chosen.length < view.picks) use([...chosen, id]);
+      else { J.toast("That's your top " + view.picks + ". Take one out first."); return; }
+      changed();
+    }
+
+    function use(chosen) { picks.set(chosen.map(id => known.get(id)).filter(Boolean)); }
+
+    function send() {
+      if (!picks.tiles.length) { J.toast("Pick a favorite first."); return; }
+      api.act("vote", { entryIds: ids() });
+      refresh();
+    }
+
+    function changed() {
+      const entryIds = ids();
+      J.store.set("draft", { phaseId: api.phaseId, picks: entryIds });
+      api.draft({ entryIds });
+      refresh();
+    }
+
+    function refresh() {
+      const locked = done || !!api.isPending("vote");
+      const chosen = ids();
+      picks.enable(!locked);
+      submit.disabled = locked;
+      for (const { choice, card, place } of cards) {
+        const index = chosen.indexOf(choice.id);
+        card.disabled = locked || choice.mine;
+        card.classList.toggle("picked", index >= 0);
+        card.setAttribute("aria-pressed", String(index >= 0));
+        if (!choice.mine) place.textContent = index < 0 ? "" : only ? "\u2713" : PLACES[index];
+      }
+      status.textContent = done ? "Vote's in! Waiting for the others." : locked ? "Sending..." : "";
+      status.hidden = !status.textContent;
+    }
+
+    const saved = J.store.get("draft");
+    const restored = saved && saved.phaseId === api.phaseId && saved.picks;
+    use(restored || view.picked);
+    // Restored picks the server may never have received.
+    if (restored && restored.join() !== view.picked.join()) api.draft({ entryIds: ids() });
+
+    return (v, you) => {
+      if (you.done && !done) use(v.picked);
+      done = you.done;
+      refresh();
+    };
   }
 
   // Everything worth keeping, as plain text.
@@ -327,8 +419,9 @@
     container.append(J.el("h1", { text: "Final scores" }));
     const scores = J.el("div");
     container.append(scores, J.el("h1", { text: "All the haiku" }), ...view.haikus.map(h =>
-      poem(h.lines, J.el("div", { class: "author" }, J.icon(h.icon),
-        J.el("span", { text: h.author + (h.won ? " (winner)" : "") })))),
+      J.el("div", { class: "lettered" }, letterBadge(h),
+        poem(h.lines, J.el("div", { class: "author" }, J.icon(h.icon),
+          J.el("span", { text: h.author + (h.won ? " (winner)" : "") }))))),
       J.el("details", { class: "review" },
         J.el("summary", { text: "Questions and answers" }),
         ...view.answers.map(a => J.el("section", {},

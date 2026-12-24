@@ -1,0 +1,141 @@
+// Small building blocks shared by every screen and game.
+// Player text only ever goes through "text", which can't become HTML.
+window.Jessebox = { games: {} };
+
+(function (J) {
+  "use strict";
+
+  // el("p", { class: "soft", text: "Hi" }, child, child...)
+  J.el = function (tag, options, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(options || {})) {
+      if (key === "text") node.textContent = value;
+      else if (key === "class") node.className = value;
+      else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else if (typeof value === "boolean") node[key] = value;
+      else node.setAttribute(key, value);
+    }
+    node.append(...children.filter(Boolean));
+    return node;
+  };
+
+  // Storage that survives reloads. Falls back to memory in private windows that block it.
+  // "?player=2" keeps a separate identity, for testing several players in one browser.
+  const params = new URLSearchParams(location.search);
+  const prefix = "jessebox" + (params.get("player") || "") + ":";
+  const memory = {};
+  J.store = {
+    get(key) {
+      try { return JSON.parse(localStorage.getItem(prefix + key)); }
+      catch (e) { return key in memory ? memory[key] : null; }
+    },
+    set(key, value) {
+      memory[key] = value;
+      try {
+        if (value === null) localStorage.removeItem(prefix + key);
+        else localStorage.setItem(prefix + key, JSON.stringify(value));
+      } catch (e) { /* memory has it */ }
+    }
+  };
+
+  let toastTimer;
+  J.toast = function (message) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
+  };
+
+  J.icons = [];
+  J.loadIcons = async function () {
+    const response = await fetch("icons/icons.json", { cache: "no-cache" });
+    J.icons = await response.json();
+  };
+  J.icon = function (id, extraClass) {
+    const icon = J.icons.find(i => i.id === id);
+    const image = J.el("img", { class: "icon " + (extraClass || ""), alt: "" });
+    if (icon) {
+      image.src = "icons/" + encodeURIComponent(icon.file);
+      image.style.background = icon.color;
+    }
+    return image;
+  };
+
+  // A text box with a submit button. Keeps what's typed on this phone and sends drafts,
+  // so neither a reload nor running out of time loses it.
+  // Returns { update } to call with every new view.
+  J.textInput = function (api, options) {
+    const draftKey = "draft";
+    const saved = J.store.get(draftKey);
+    const box = J.el("textarea", {
+      rows: "3", maxlength: String(options.maxLength), "aria-label": options.label,
+      placeholder: options.placeholder || "", autocomplete: "off", enterkeyhint: "send"
+    });
+    box.value = saved && saved.phaseId === api.phaseId ? saved.text : options.draft || "";
+    const count = J.el("span", { class: "soft" });
+    const button = J.el("button", { text: "Submit", onclick: submit });
+    const status = J.el("p", { class: "soft", role: "status" });
+
+    function showCount() { count.textContent = box.value.length + " / " + options.maxLength; }
+    function submit() {
+      const text = box.value.trim();
+      if (!text) { J.toast("Type something first."); return; }
+      api.act(options.action, { text });
+    }
+    box.addEventListener("input", () => {
+      showCount();
+      J.store.set(draftKey, { phaseId: api.phaseId, text: box.value });
+      api.draft({ text: box.value });
+    });
+    box.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submit(); }
+    });
+    showCount();
+    // Restored text the server may never have received.
+    if (box.value && box.value !== options.draft) api.draft({ text: box.value });
+
+    options.container.append(box, count, button, status);
+    return {
+      update(done) {
+        const pending = api.isPending(options.action);
+        box.disabled = button.disabled = done || pending;
+        status.textContent = done ? "Got it! Waiting for the others." : pending ? "Sending..." : "";
+      }
+    };
+  };
+
+  // A list of choices where one tap votes. Choices: [{ id, text, mine }]
+  J.voteList = function (api, options) {
+    const buttons = options.choices.map(choice => {
+      const button = J.el("button", {
+        class: "choice", text: choice.text,
+        onclick: () => api.act(options.action, { entryId: choice.id })
+      });
+      if (choice.mine) button.append(J.el("small", { text: "Yours" }));
+      return { choice, button };
+    });
+    const status = J.el("p", { class: "soft", role: "status" });
+    options.container.append(J.el("div", { class: "choices" }, ...buttons.map(b => b.button)), status);
+    return {
+      update(done, myVote) {
+        const pending = api.isPending(options.action);
+        const picked = myVote || (pending && pending.data.entryId);
+        for (const { choice, button } of buttons) {
+          button.disabled = done || !!pending || choice.mine;
+          button.classList.toggle("picked", choice.id === picked);
+        }
+        status.textContent = done ? "Vote's in! Waiting for the others." : pending ? "Sending..." : "";
+      }
+    };
+  };
+
+  J.scoreList = function (scores, myId) {
+    return J.el("ol", { class: "scores" }, ...scores.map(row =>
+      J.el("li", { class: row.playerId === myId ? "you" : "" },
+        J.el("span", { text: String(row.rank) }),
+        J.icon(row.iconId),
+        J.el("span", { class: "name", text: row.name }),
+        J.el("span", { class: "points", text: String(row.score) }))));
+  };
+})(window.Jessebox);

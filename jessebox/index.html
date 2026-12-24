@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Jessebox</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Keep this page out of search engines. -->
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#10242d">
+  <!-- The page may only talk to Quick Tunnels, plus this PC during development. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self' https://*.trycloudflare.com wss://*.trycloudflare.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=20261223183646">
+</head>
+<body>
+  <div id="banner" role="status" hidden></div>
+  <header id="header" hidden>
+    <span id="me"></span>
+    <span id="clock" hidden></span>
+  </header>
+  <main id="screen"></main>
+  <div id="toast" role="alert" hidden></div>
+
+  <script src="lib/signalr.min.js?v=20261223183646"></script>
+  <script src="version.js?v=20261223183646"></script>
+  <script src="ui.js?v=20261223183646"></script>
+  <script src="connection.js?v=20261223183646"></script>
+  <!-- One view module per game. Each adds itself to Jessebox.games. -->
+  <script src="games/test.js?v=20261223183646"></script>
+  <script src="app.js?v=20261223183646"></script>
+</body>
+</html>

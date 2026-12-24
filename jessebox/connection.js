@@ -19,6 +19,7 @@
   }
 
   // Turns whatever was pasted into "https://name.trycloudflare.com", or null.
+  // Some tunnels have an extra part, like name.z1.trycloudflare.com.
   J.parseAddress = function (input) {
     let text = (input || "").trim().replace(/^<|>$/g, "");
     if (!text) return null;
@@ -30,7 +31,7 @@
     const inner = url.searchParams.get("server");
     if (inner && !inner.includes("server=")) return J.parseAddress(inner);
 
-    if (/^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname) && !url.port) return "https://" + url.hostname;
+    if (/^(?:[a-z0-9-]+\.)+trycloudflare\.com$/.test(url.hostname) && !url.port) return "https://" + url.hostname;
     const local = name => name === "localhost" || name === "127.0.0.1";
     if (local(url.hostname) && local(location.hostname)) return "http://" + url.host;
     return null;

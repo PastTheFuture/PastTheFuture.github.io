@@ -99,7 +99,8 @@
         el("h1", { text: "Join the game" }),
         el("label", { for: "name", text: "Your name" }), name,
         el("label", { text: "Your icon" }), el("div", { class: "icon-grid" }, ...tiles),
-        message, button);
+        message, button,
+        el("a", { class: "soft", href: "icons/credits.txt", target: "_blank", rel: "noopener", text: "Icon credits" }));
       return refresh;
     });
   }

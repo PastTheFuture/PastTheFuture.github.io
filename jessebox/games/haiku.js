@@ -2,7 +2,7 @@
 (function (J) {
   "use strict";
 
-  const DRAG_START_PX = 6;
+  const DRAG_START_PX = 10; // less than this is a tap
   const DRAG_OFF_PX = 24; // how far outside the line a word must be dropped to go away
   const ORDINALS = ["First line", "Middle line", "Last line"];
 
@@ -24,12 +24,11 @@
 
   // Same rules as WordBook.Split and HaikuGame.IsUsable on the server, except that only the
   // server knows which words are in the dictionary.
-  function countWords(text, littleWords) {
+  function countUseful(text, littleWords) {
     const words = (text.toLowerCase().replace(/[\u2018\u2019]/g, "'").match(/[\p{L}']+/gu) || [])
       .map(w => w.replace(/^'+|'+$/g, "")).filter(Boolean);
-    const useful = new Set(words.filter(w => w.length > 1 && !littleWords.has(w)
-      && !(w.includes("'") && (w.endsWith("n't") || littleWords.has(w.split("'")[0])))));
-    return { total: words.length, useful: useful.size };
+    return new Set(words.filter(w => w.length > 1 && !littleWords.has(w)
+      && !(w.includes("'") && (w.endsWith("n't") || littleWords.has(w.split("'")[0]))))).size;
   }
 
   function questionView(container, api, view) {
@@ -44,25 +43,26 @@
     const count = J.el("p", { role: "status" });
     const box = container.querySelector("textarea");
     function showCount() {
-      const { total, useful } = countWords(box.value, littleWords);
-      const enough = total >= view.minWords && useful >= view.minUsable;
-      count.textContent = total + (total === 1 ? " word, " : " words, ") + useful + " for the haiku pile" + (enough ? " \u2713" : "");
+      const useful = countUseful(box.value, littleWords);
+      const enough = useful >= view.minUsable;
+      count.textContent = useful + (useful === 1 ? " haiku word" : " haiku words")
+        + (enough ? " \u2713" : ", " + (view.minUsable - useful) + " to go");
       count.className = enough ? "enough" : "soft";
     }
     box.addEventListener("input", showCount);
     showCount();
     box.after(count);
     container.append(J.el("p", { class: "soft", text:
-      "Use at least " + view.minWords + " words. " + (view.minUsable === 1 ? "One" : view.minUsable)
-      + " or more must be a real haiku word, not just little ones like \u201cthe\u201d, \u201cis\u201d or \u201cwould\u201d. "
+      "Use at least " + view.minUsable + (view.minUsable === 1 ? " haiku word. " : " different haiku words. ")
+      + "Little ones like \u201cthe\u201d, \u201cis\u201d or \u201cwould\u201d don't count. "
       + "Longer is better: your words go into everyone else's haiku." }));
     return (v, you) => input.update(you.done);
   }
 
   // ---------------------------------------------------------------- The line being built
 
-  // Chips in a row: the words of a line, or the picks of a vote. Drag one to move it, or off
-  // the row to remove it. With a keyboard: arrow keys move, Delete removes.
+  // Chips in a row: the words of a line, or the picks of a vote. Drag one to move it. Tap it, or
+  // drag it off the row, to remove it. With a keyboard: arrow keys move, Delete removes.
   // Options: { label, onChange, empty (text for an empty row), slots (names for the places, if limited) }
   function chipRow(options) {
     const slots = options.slots || [];
@@ -150,7 +150,8 @@
     function drop(e) {
       if (!drag || e.pointerId !== drag.id) return;
       const { moving, index, to } = finish();
-      if (moving && to !== index) move(index, to);
+      if (!moving) move(index, null);
+      else if (to !== index) move(index, to);
       else render();
     }
 
@@ -198,7 +199,7 @@
         J.el("div", { class: "poem" }, ...lines),
         J.el("div", { class: "desk-bar" }, count, submit)),
       status,
-      J.el("p", { class: "soft", text: "Drag words in your line to rearrange them, or drag them off to remove them." }),
+      J.el("p", { class: "soft", text: "Tap a word in your line to remove it, or drag it to move it." }),
       handBox, reroll,
       J.el("p", { class: "soft", text: "Little words, use as many as you like:" }),
       glueBox);
@@ -327,7 +328,7 @@
           ? "Whoever wins the duel wins the game, and " + view.duelPoints + " points."
           : "It gets " + view.points[0] + " points.")
         : "Tap your favorites, best first. They get " + view.points.slice(0, view.picks).join(", ")
-          + " points. Drag the letters above to reorder them, or off the bar to remove them." }),
+          + " points. Tap a letter above to remove it, or drag it to reorder." }),
       J.el("div", { class: "choices" }, ...cards.map(c => c.card)));
 
     function ids() { return picks.tiles.map(t => t.id); }

@@ -1,0 +1,292 @@
+// Views for the haiku game.
+(function (J) {
+  "use strict";
+
+  const DRAG_START_PX = 6;
+  const DRAG_OFF_PX = 24; // how far outside the line a word must be dropped to go away
+  const ORDINALS = ["First line", "Middle line", "Last line"];
+
+  function poem(lines, extra) {
+    return J.el("div", { class: "poem" }, ...lines.map(text => J.el("p", { text })), extra);
+  }
+
+  // Words with several pronunciations count whichever way lands closest to the target.
+  // Must match WordBook.CountLine on the server.
+  function countSyllables(tiles, target) {
+    let totals = new Set([0]);
+    for (const tile of tiles) {
+      const next = new Set();
+      for (const total of totals) for (const n of tile.syllables) next.add(total + n);
+      totals = next;
+    }
+    return [...totals].sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
+  }
+
+  function questionView(container, api, view) {
+    container.append(
+      J.el("p", { class: "soft", text: "Question " + view.step + " of " + view.steps }),
+      J.el("h1", { text: view.question }));
+    const input = J.textInput(api, {
+      container, action: "answer", label: "Your answer", placeholder: "Write a whole sentence or two",
+      maxLength: view.maxLength, draft: view.answer || view.draft
+    });
+    container.append(J.el("p", { class: "soft", text:
+      "At least " + view.minWords + " words. Longer is better: your words become everyone else's haiku." }));
+    return (v, you) => input.update(you.done);
+  }
+
+  // ---------------------------------------------------------------- The line being built
+
+  // Words in a row. Drag one to move it, or off the line to remove it.
+  // With a keyboard: arrow keys move, Delete removes.
+  function lineEditor(onChange) {
+    const row = J.el("div", { class: "line", role: "list", "aria-label": "Your line" });
+    const marker = J.el("span", { class: "marker" });
+    let tiles = [];
+    let enabled = true;
+    let drag = null;
+
+    function render(focusIndex) {
+      row.replaceChildren(...tiles.map((tile, index) => {
+        const chip = J.el("span", { class: "chip", role: "listitem", text: tile.show, tabindex: enabled ? "0" : "-1" });
+        chip.addEventListener("pointerdown", e => start(e, chip, index));
+        chip.addEventListener("keydown", e => key(e, index));
+        return chip;
+      }));
+      if (!tiles.length) row.append(J.el("span", { class: "soft", text: "Tap words below" }));
+      if (focusIndex >= 0 && row.children[focusIndex]) row.children[focusIndex].focus();
+    }
+
+    function move(from, to) {
+      const [tile] = tiles.splice(from, 1);
+      if (to !== null) tiles.splice(to, 0, tile);
+      render();
+      onChange();
+    }
+
+    function key(e, index) {
+      if (!enabled) return;
+      let to;
+      if (e.key === "ArrowLeft" && index > 0) to = index - 1;
+      else if (e.key === "ArrowRight" && index < tiles.length - 1) to = index + 1;
+      else if (e.key === "Delete" || e.key === "Backspace") to = null;
+      else return;
+      e.preventDefault();
+      move(index, to);
+      render(to === null ? Math.min(index, tiles.length - 1) : to);
+    }
+
+    function start(e, chip, index) {
+      if (!enabled || drag || e.button > 0) return;
+      drag = { id: e.pointerId, chip, index, x: e.clientX, y: e.clientY, moving: false, to: index };
+      try { chip.setPointerCapture(e.pointerId); } catch (error) { /* the pointer is already gone */ }
+      chip.addEventListener("pointermove", during);
+      chip.addEventListener("pointerup", drop);
+      chip.addEventListener("pointercancel", cancel);
+    }
+
+    function during(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.moving && Math.hypot(dx, dy) < DRAG_START_PX) return;
+      drag.moving = true;
+      drag.chip.classList.add("dragging");
+      drag.chip.style.transform = "translate(" + dx + "px," + dy + "px)";
+
+      const box = row.getBoundingClientRect();
+      const off = e.clientY < box.top - DRAG_OFF_PX || e.clientY > box.bottom + DRAG_OFF_PX
+        || e.clientX < box.left - DRAG_OFF_PX || e.clientX > box.right + DRAG_OFF_PX;
+      drag.chip.classList.toggle("removing", off);
+      if (off) { drag.to = null; marker.remove(); return; }
+
+      // The words before the finger, in reading order.
+      const others = [...row.querySelectorAll(".chip")].filter(c => c !== drag.chip);
+      drag.to = others.filter(c => {
+        const r = c.getBoundingClientRect();
+        return e.clientY > r.bottom || (e.clientY >= r.top && e.clientX > r.left + r.width / 2);
+      }).length;
+      if (drag.to < others.length) others[drag.to].before(marker);
+      else row.append(marker);
+    }
+
+    function finish() {
+      const done = drag;
+      drag = null;
+      marker.remove();
+      return done;
+    }
+
+    function drop(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { moving, index, to } = finish();
+      if (moving && to !== index) move(index, to);
+      else render();
+    }
+
+    function cancel() {
+      if (!drag) return;
+      finish();
+      render();
+    }
+
+    render();
+    return {
+      row,
+      get tiles() { return tiles; },
+      set(next) { if (drag) finish(); tiles = next; render(); },
+      add(tile) { if (drag) finish(); tiles.push(tile); render(); },
+      enable(on) { if (on !== enabled) { if (drag) finish(); enabled = on; row.classList.toggle("locked", !on); render(); } }
+    };
+  }
+
+  // ---------------------------------------------------------------- Writing a line
+
+  function writeView(container, api, view) {
+    let hand = [];
+    let handKey = null;
+    let done = false;
+    const known = new Map();
+    view.glue.forEach(t => known.set(t.word, t));
+
+    const editor = lineEditor(changed);
+    const count = J.el("strong", { class: "count", role: "status" });
+    const submit = J.el("button", { text: "Submit", onclick: send });
+    const status = J.el("p", { class: "soft", role: "status" });
+    const reroll = J.el("button", { class: "quiet", onclick: () => api.act("reroll", {}) });
+    const handBox = J.el("div", { class: "tiles" });
+    const glueBox = J.el("div", { class: "tiles glue" }, ...view.glue.map(t => tileButton(t)));
+
+    const lines = view.lines.map((text, i) => {
+      if (i === view.writing) return editor.row;
+      return J.el("p", { class: text ? "" : "soft", text: text || "\u2026" });
+    });
+    container.append(
+      // Stays in view while scrolling through the words.
+      J.el("div", { class: "desk" },
+        J.el("p", { class: "soft", text: ORDINALS[view.writing] + ": " + view.target + " syllables" }),
+        J.el("div", { class: "poem" }, ...lines),
+        J.el("div", { class: "desk-bar" }, count, submit)),
+      status,
+      handBox, reroll,
+      J.el("p", { class: "soft", text: "Little words, use as many as you like:" }),
+      glueBox,
+      J.el("p", { class: "soft", text: "Drag words in your line to move them, or drag them off to remove them." }));
+
+    function tileButton(tile) {
+      const button = J.el("button", { class: "tile", onclick: () => add(tile) },
+        J.el("span", { text: tile.show }), J.el("small", { text: tile.syllables.join("/") }));
+      button.dataset.word = tile.word;
+      button.setAttribute("aria-label", tile.show + ", " + tile.syllables.join(" or ") + " syllables");
+      return button;
+    }
+
+    function add(tile) {
+      if (editor.tiles.length >= view.maxWords) { J.toast("That's the longest a line can get."); return; }
+      editor.add(tile);
+      changed();
+    }
+
+    function send() {
+      if (!editor.tiles.length) { J.toast("Pick some words first."); return; }
+      api.act("line", { words: editor.tiles.map(t => t.word) });
+      refresh();
+    }
+
+    function changed() {
+      const words = editor.tiles.map(t => t.word);
+      J.store.set("draft", { phaseId: api.phaseId, words });
+      api.draft({ words });
+      refresh();
+    }
+
+    function refresh() {
+      const locked = done || !!api.isPending("line");
+      const total = countSyllables(editor.tiles, view.target);
+      count.textContent = total + " / " + view.target;
+      count.classList.toggle("good", total === view.target);
+      count.setAttribute("aria-label", total + " of " + view.target + " syllables");
+      editor.enable(!locked);
+      submit.disabled = locked;
+      for (const button of glueBox.children) button.disabled = locked;
+      const used = new Set(editor.tiles.map(t => t.word));
+      for (const button of handBox.children) {
+        const isUsed = used.has(button.dataset.word);
+        button.classList.toggle("used", isUsed);
+        button.disabled = locked || (isUsed && !view.allowRepeats);
+      }
+      reroll.disabled = locked || !!api.isPending("reroll");
+      status.textContent = done ? "Got it! Waiting for the others." : locked ? "Sending..." : "";
+      status.hidden = !status.textContent;
+    }
+
+    function useWords(words) {
+      editor.set(words.map(w => known.get(w)).filter(Boolean));
+    }
+
+    const saved = J.store.get("draft");
+    let start = saved && saved.phaseId === api.phaseId && saved.words ? saved.words : view.line;
+
+    return (v, you) => {
+      const key = v.hand.map(t => t.word).join(" ");
+      if (key !== handKey) {
+        // First view, or a reroll: words from the old hand are gone.
+        const words = start || editor.tiles.map(t => t.word);
+        hand.forEach(t => known.delete(t.word));
+        hand = v.hand;
+        hand.forEach(t => known.set(t.word, t));
+        handBox.replaceChildren(...hand.map(t => tileButton(t)));
+        handKey = key;
+        useWords(words);
+        // Restored words the server may never have received, or ones the reroll took away.
+        if (!you.done && editor.tiles.map(t => t.word).join(" ") !== v.line.join(" ")) changed();
+        start = null;
+      }
+      if (you.done && !done) useWords(v.line);
+      done = you.done;
+      reroll.hidden = v.rerolls < 1;
+      reroll.textContent = "Swap all " + v.hand.length + " words (" + v.rerolls + " left)";
+      refresh();
+    };
+  }
+
+  // ---------------------------------------------------------------- Voting and results
+
+  function voteView(container, api, view) {
+    if (view.stage) container.append(J.el("p", { class: "soft", text: view.stage }));
+    if (!view.canVote) {
+      container.append(
+        J.el("h1", { text: view.stage === "Face-off" ? "You're in the face-off!" : "Nothing to vote on" }),
+        J.el("p", { class: "soft", text: "Sit tight while the others vote." }),
+        ...view.choices.map(c => poem(c.lines, c.mine && J.el("small", { class: "soft", text: "Yours" }))));
+      return null;
+    }
+    container.append(J.el("h1", { text: "Pick your favorite" }));
+    const list = J.voteList(api, {
+      container, action: "vote",
+      choices: view.choices.map(c => ({ id: c.id, text: c.lines.join("\n"), mine: c.mine }))
+    });
+    return (v, you) => list.update(you.done, v.myVote);
+  }
+
+  function finalView(container, view) {
+    container.append(J.el("h1", { text: "Final scores" }));
+    const scores = J.el("div");
+    container.append(scores, J.el("h1", { text: "All the haiku" }), ...view.haikus.map(h =>
+      poem(h.lines, J.el("div", { class: "author" }, J.icon(h.icon),
+        J.el("span", { text: h.author + (h.won ? " (winner)" : "") })))));
+    return (v, me) => scores.replaceChildren(J.scoreList(v.scores, me.id));
+  }
+
+  J.games.haiku = {
+    create(screen, container, api, view) {
+      if (screen === "question") return questionView(container, api, view);
+      if (screen === "write") return writeView(container, api, view);
+      if (screen === "vote") return voteView(container, api, view) || (() => {});
+      if (screen === "final") return finalView(container, view);
+      container.append(J.el("div", { class: "watch" },
+        J.el("h1", { text: "Look at the big screen" }), J.el("p", { class: "soft", text: "Bonsai Buddy is talking." })));
+      return () => {};
+    }
+  };
+})(window.Jessebox);

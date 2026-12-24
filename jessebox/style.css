@@ -7,6 +7,7 @@
   --accent: #ffc83d;
   --on-accent: #2a1d00;
   --bad: #ff8573;
+  --good: #7ddf90;
 }
 
 * { box-sizing: border-box; }
@@ -126,3 +127,60 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px
   color: #17242a;
   font-weight: 700;
 }
+
+/* ---------------------------------------------------------------- Haiku */
+
+.choice { white-space: pre-line; }
+
+.poem { padding: .8rem 1rem; border-radius: .7rem; background: var(--panel); font-size: 1.2rem; font-weight: 600; }
+.poem p { min-height: 1.4em; }
+.poem small { font-weight: 400; }
+.poem .author { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; color: var(--soft); font-size: 1rem; }
+.poem .author .icon { width: 1.8rem; height: 1.8rem; }
+
+.watch { margin: auto; text-align: center; }
+
+.desk {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin: -.5rem -1rem 0;
+  padding: .5rem 1rem .7rem;
+  background: var(--bg);
+  border-bottom: 2px solid var(--line);
+}
+.desk-bar { display: flex; align-items: center; justify-content: space-between; }
+.count { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.count.good { color: var(--good); }
+
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; min-height: 2.9rem; margin: .3rem -.4rem; padding: .3rem .4rem; border-radius: .5rem; background: var(--bg); }
+.line.locked { opacity: .7; }
+.chip {
+  padding: .35rem .7rem;
+  border-radius: .5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  cursor: grab;
+  touch-action: none; /* so a drag doesn't scroll the page */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.chip:focus-visible { outline: 3px solid var(--text); outline-offset: 1px; }
+.line.locked .chip { cursor: default; }
+.chip.dragging { position: relative; z-index: 3; pointer-events: none; opacity: .9; box-shadow: 0 .3rem .8rem #0008; }
+.chip.removing { background: var(--bad); text-decoration: line-through; }
+/* Shows where the word will land, without pushing the others around. */
+.marker { align-self: stretch; width: 4px; margin: 0 calc(-.2rem - 2px); border-radius: 2px; background: var(--text); }
+
+.tiles { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tile { display: flex; align-items: baseline; gap: .4rem; padding: .6rem .8rem; background: var(--panel); border: 2px solid var(--line); color: var(--text); font-weight: 700; }
+.tile small { color: var(--soft); font-weight: 400; }
+.tile.used { opacity: .3; }
+.tiles.glue { gap: .4rem; }
+.tiles.glue .tile { padding: .45rem .65rem; font-weight: 600; }
+.tiles.glue .tile small { display: none; }

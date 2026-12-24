@@ -42,21 +42,21 @@
     mountedKey = null;
     show("address", false, c => {
       const box = el("input", {
-        id: "address", type: "text", inputmode: "url", autocomplete: "off", autocapitalize: "off",
-        spellcheck: "false", placeholder: "something.trycloudflare.com"
+        id: "address", type: "text", inputmode: "text", autocomplete: "off", autocapitalize: "off",
+        spellcheck: "false", placeholder: "some random words here"
       });
       const message = el("p", { class: "error", role: "alert", text: error || "" });
       const go = () => {
         const address = J.parseAddress(box.value);
         if (address) connect(address);
-        else message.textContent = "That isn't a game address. It should end in .trycloudflare.com";
+        else message.textContent = "That isn't a game address. Type the yellow words from the host screen.";
       };
       box.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
       c.append(
         el("h1", { text: "Jessebox" }),
         el("label", { for: "address", text: "Game address" }), box, message,
         el("button", { text: "Connect", onclick: go }),
-        el("p", { class: "soft", text: "Paste the address the host sent you." }));
+        el("p", { class: "soft", text: "Paste the link you were sent, or type the yellow words from the host screen." }));
     });
   }
 

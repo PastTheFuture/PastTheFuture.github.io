@@ -20,9 +20,13 @@
 
   // Turns whatever was pasted into "https://name.trycloudflare.com", or null.
   // Some tunnels have an extra part, like name.z1.trycloudflare.com.
+  // The random words alone are enough: "four random words here" or "four-random-words-here".
   J.parseAddress = function (input) {
     let text = (input || "").trim().replace(/^<|>$/g, "");
     if (!text) return null;
+    const typed = text.toLowerCase().replace(/\s*\.\s*/g, ".").replace(/[\s-]+/g, "-").replace(/^-|-$/g, "");
+    if (/^[a-z0-9]+(-[a-z0-9]+)+(\.z\d+)?$/.test(typed)) text = typed + ".trycloudflare.com";
+    else if (/^[a-z0-9.-]+\.trycloudflare\.com$/.test(typed)) text = typed;
     if (!/^[a-z]+:\/\//i.test(text)) text = "https://" + text;
     let url;
     try { url = new URL(text); } catch (e) { return null; }

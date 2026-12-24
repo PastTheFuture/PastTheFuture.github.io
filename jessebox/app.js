@@ -36,6 +36,13 @@
     });
   }
 
+  // The version shows whether an upload has reached this phone yet.
+  function footer() {
+    return el("p", { class: "footer" },
+      el("a", { href: "icons/credits.txt", target: "_blank", rel: "noopener", text: "Icon credits" }),
+      el("span", { text: "Version " + window.JESSEBOX_VERSION + " (" + window.JESSEBOX_BUILD + ")" }));
+  }
+
   function showAddress(error) {
     header.hidden = true;
     banner.hidden = true;
@@ -56,7 +63,8 @@
         el("h1", { text: "Jessebox" }),
         el("label", { for: "address", text: "Game address" }), box, message,
         el("button", { text: "Connect", onclick: go }),
-        el("p", { class: "soft", text: "Paste the link you were sent, or type the yellow words from the host screen." }));
+        el("p", { class: "soft", text: "Paste the link you were sent, or type the yellow words from the host screen." }),
+        footer());
     });
   }
 
@@ -99,8 +107,7 @@
         el("h1", { text: "Join the game" }),
         el("label", { for: "name", text: "Your name" }), name,
         el("label", { text: "Your icon" }), el("div", { class: "icon-grid" }, ...tiles),
-        message, button,
-        el("a", { class: "soft", href: "icons/credits.txt", target: "_blank", rel: "noopener", text: "Icon credits" }));
+        message, button, footer());
       return refresh;
     });
   }

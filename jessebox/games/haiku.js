@@ -22,7 +22,18 @@
     return [...totals].sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
   }
 
+  // Same rules as WordBook.Split and HaikuGame.IsUsable on the server, except that only the
+  // server knows which words are in the dictionary.
+  function countWords(text, littleWords) {
+    const words = (text.toLowerCase().replace(/[\u2018\u2019]/g, "'").match(/[\p{L}']+/gu) || [])
+      .map(w => w.replace(/^'+|'+$/g, "")).filter(Boolean);
+    const useful = new Set(words.filter(w => w.length > 1 && !littleWords.has(w)
+      && !(w.includes("'") && (w.endsWith("n't") || littleWords.has(w.split("'")[0])))));
+    return { total: words.length, useful: useful.size };
+  }
+
   function questionView(container, api, view) {
+    const littleWords = new Set(view.littleWords);
     container.append(
       J.el("p", { class: "soft", text: "Question " + view.step + " of " + view.steps }),
       J.el("h1", { text: view.question }));
@@ -30,8 +41,21 @@
       container, action: "answer", label: "Your answer", placeholder: "Write a whole sentence or two",
       maxLength: view.maxLength, draft: view.answer || view.draft
     });
+    const count = J.el("p", { role: "status" });
+    const box = container.querySelector("textarea");
+    function showCount() {
+      const { total, useful } = countWords(box.value, littleWords);
+      const enough = total >= view.minWords && useful >= view.minUsable;
+      count.textContent = total + (total === 1 ? " word, " : " words, ") + useful + " for the haiku pile" + (enough ? " \u2713" : "");
+      count.className = enough ? "enough" : "soft";
+    }
+    box.addEventListener("input", showCount);
+    showCount();
+    box.after(count);
     container.append(J.el("p", { class: "soft", text:
-      "At least " + view.minWords + " words. Longer is better: your words become everyone else's haiku." }));
+      "Use at least " + view.minWords + " words. " + (view.minUsable === 1 ? "One" : view.minUsable)
+      + " or more must be a real haiku word, not just little ones like \u201cthe\u201d, \u201cis\u201d or \u201cwould\u201d. "
+      + "Longer is better: your words go into everyone else's haiku." }));
     return (v, you) => input.update(you.done);
   }
 
@@ -269,12 +293,50 @@
     return (v, you) => list.update(you.done, v.myVote);
   }
 
+  // Everything worth keeping, as plain text.
+  function summaryText(view) {
+    const winners = view.haikus.filter(h => h.won).map(h => h.author);
+    const lines = [view.title, new Date().toLocaleString(), "",
+      (winners.length === 1 ? "Winner: " : "Winners: ") + winners.join(", "), "", "SCORES"];
+    view.scores.forEach(s => lines.push(s.rank + ". " + s.name + ": " + s.score));
+    lines.push("", "THE HAIKU");
+    view.haikus.forEach(h => lines.push("", ...h.lines, "  - " + h.author + (h.won ? " (winner)" : "")));
+    lines.push("", "QUESTIONS AND ANSWERS");
+    view.answers.forEach(a => {
+      lines.push("", a.author);
+      a.items.forEach(i => lines.push("  Q: " + i.question, "  A: " + (i.answer || "(no answer)")));
+    });
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  function download(view) {
+    const now = new Date();
+    const two = n => String(n).padStart(2, "0");
+    const name = "haiku-" + now.getFullYear() + "-" + two(now.getMonth() + 1) + "-" + two(now.getDate())
+      + "-" + two(now.getHours()) + two(now.getMinutes()) + ".txt";
+    // The mark at the start tells Notepad and phones that this is UTF-8.
+    const url = URL.createObjectURL(new Blob(["\ufeff" + summaryText(view)], { type: "text/plain;charset=utf-8" }));
+    const link = J.el("a", { href: url, download: name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   function finalView(container, view) {
     container.append(J.el("h1", { text: "Final scores" }));
     const scores = J.el("div");
     container.append(scores, J.el("h1", { text: "All the haiku" }), ...view.haikus.map(h =>
       poem(h.lines, J.el("div", { class: "author" }, J.icon(h.icon),
-        J.el("span", { text: h.author + (h.won ? " (winner)" : "") })))));
+        J.el("span", { text: h.author + (h.won ? " (winner)" : "") })))),
+      J.el("details", { class: "review" },
+        J.el("summary", { text: "Questions and answers" }),
+        ...view.answers.map(a => J.el("section", {},
+          J.el("div", { class: "author" }, J.icon(a.icon), J.el("strong", { text: a.author })),
+          ...a.items.map(i => J.el("div", { class: "qa" },
+            J.el("p", { class: "soft", text: i.question }),
+            J.el("p", { text: i.answer || "(no answer)" })))))),
+      J.el("button", { class: "quiet", text: "Download this game as a text file", onclick: () => download(view) }));
     return (v, me) => scores.replaceChildren(J.scoreList(v.scores, me.id));
   }
 

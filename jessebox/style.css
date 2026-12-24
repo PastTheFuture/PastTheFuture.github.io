@@ -184,3 +184,16 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px
 .tiles.glue { gap: .4rem; }
 .tiles.glue .tile { padding: .45rem .65rem; font-weight: 600; }
 .tiles.glue .tile small { display: none; }
+
+.enough { color: var(--good); font-weight: 700; }
+
+.review { border-radius: .7rem; background: var(--panel); }
+.review summary { padding: .9rem 1rem; font-weight: 800; cursor: pointer; }
+.review section { padding: .7rem 1rem 1rem; border-top: 2px solid var(--line); }
+.review .author { display: flex; align-items: center; gap: .6rem; }
+.review .author .icon { width: 1.8rem; height: 1.8rem; }
+.review .qa { margin-top: .6rem; }
+.review .qa p { overflow-wrap: anywhere; }
+
+.footer { display: flex; justify-content: space-between; gap: 1rem; color: var(--soft); font-size: .9rem; }
+.footer a { color: inherit; }

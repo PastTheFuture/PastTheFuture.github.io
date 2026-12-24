@@ -47,6 +47,17 @@ window.Jessebox = { games: {} };
     toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
   };
 
+  // Hands a text to the phone as a file.
+  J.download = function (name, text) {
+    // The mark at the start tells Notepad and phones that this is UTF-8.
+    const url = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/plain;charset=utf-8" }));
+    const link = J.el("a", { href: url, download: name + ".txt" });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+
   J.icons = [];
   J.loadIcons = async function () {
     const response = await fetch("icons/icons.json", { cache: "no-cache" });

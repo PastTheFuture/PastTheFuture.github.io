@@ -114,6 +114,9 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px
 .scores .name { flex: 1; overflow-wrap: anywhere; }
 .scores .points { font-weight: 800; font-variant-numeric: tabular-nums; }
 
+.past { display: flex; flex-direction: column; gap: .8rem; }
+.past-text { padding: .8rem 1rem; border-radius: .7rem; background: var(--panel); white-space: pre-wrap; overflow-wrap: anywhere; }
+
 #toast {
   position: fixed;
   left: 50%;

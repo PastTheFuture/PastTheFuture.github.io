@@ -386,36 +386,6 @@
     };
   }
 
-  // Everything worth keeping, as plain text.
-  function summaryText(view) {
-    const winners = view.haikus.filter(h => h.won).map(h => h.author);
-    const lines = [view.title, new Date().toLocaleString(), "",
-      (winners.length === 1 ? "Winner: " : "Winners: ") + winners.join(", "), "", "SCORES"];
-    view.scores.forEach(s => lines.push(s.rank + ". " + s.name + ": " + s.score));
-    lines.push("", "THE HAIKU");
-    view.haikus.forEach(h => lines.push("", ...h.lines, "  - " + h.author + (h.won ? " (winner)" : "")));
-    lines.push("", "QUESTIONS AND ANSWERS");
-    view.answers.forEach(a => {
-      lines.push("", a.author);
-      a.items.forEach(i => lines.push("  Q: " + i.question, "  A: " + (i.answer || "(no answer)")));
-    });
-    return lines.join("\r\n") + "\r\n";
-  }
-
-  function download(view) {
-    const now = new Date();
-    const two = n => String(n).padStart(2, "0");
-    const name = "haiku-" + now.getFullYear() + "-" + two(now.getMonth() + 1) + "-" + two(now.getDate())
-      + "-" + two(now.getHours()) + two(now.getMinutes()) + ".txt";
-    // The mark at the start tells Notepad and phones that this is UTF-8.
-    const url = URL.createObjectURL(new Blob(["\ufeff" + summaryText(view)], { type: "text/plain;charset=utf-8" }));
-    const link = J.el("a", { href: url, download: name });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
-
   function finalView(container, view) {
     container.append(J.el("h1", { text: "Final scores" }));
     const scores = J.el("div");
@@ -430,7 +400,8 @@
           ...a.items.map(i => J.el("div", { class: "qa" },
             J.el("p", { class: "soft", text: i.question }),
             J.el("p", { text: i.answer || "(no answer)" })))))),
-      J.el("button", { class: "quiet", text: "Download this game as a text file", onclick: () => download(view) }));
+      J.el("button", { class: "quiet", text: "Download this game as a text file",
+        onclick: () => J.download(view.savedName, view.savedText) }));
     return (v, me) => scores.replaceChildren(J.scoreList(v.scores, me.id));
   }
 

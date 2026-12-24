@@ -209,6 +209,14 @@
       J.store.set("outbox", null);
     }
 
+    // ------------------------------------------------------------ Past games
+
+    // Their names, newest first.
+    pastGames() { return withTimeout(this.hub.invoke("PastGames"), 8000); }
+
+    // The text of one of them, or null if it's gone.
+    pastGame(name) { return withTimeout(this.hub.invoke("PastGame", name), 8000); }
+
     // ------------------------------------------------------------ Actions
 
     outbox() { return J.store.get("outbox") || []; }

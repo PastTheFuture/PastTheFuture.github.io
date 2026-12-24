@@ -15,6 +15,7 @@
   let deadline = 0;    // on this phone's own steady clock
   let resumeAt = 0;
   let lostSince = 0;
+  let readingPast = false; // looking at earlier games instead of the lobby
 
   // ---------------------------------------------------------------- Showing screens
 
@@ -117,12 +118,62 @@
       const count = el("p", { class: "soft" });
       c.append(J.icon(snapshot.you.iconId, "big"), el("h1", { text: "You're in!" }));
       if (waiting) {
-        c.append(el("p", { class: "soft", text: "A game is already going. You'll be in the next one." }));
+        c.append(el("p", { class: "soft", text: "A game is already going. You'll be in the next one." }), pastButton());
         return;
       }
-      c.append(el("p", { class: "soft", text: "The host will start the game soon." }), count,
+      c.append(el("p", { class: "soft", text: "The host will start the game soon." }), count, pastButton(),
         el("button", { class: "quiet", text: "Change name or icon", onclick: () => connection.leave() }));
       return s => { count.textContent = s.playerCount + " / " + s.playerCap + " players"; };
+    });
+  }
+
+  function pastButton() {
+    return el("button", { class: "quiet", text: "Past games", onclick: () => { readingPast = true; render(); } });
+  }
+
+  // The list of earlier games, and the text of the one that was tapped.
+  function showPast() {
+    show("past", false, c => {
+      const title = el("h1", { text: "Past games" });
+      const back = el("button", { class: "quiet" });
+      const content = el("div", { class: "past" });
+      c.append(title, back, content);
+
+      async function load(request, showResult) {
+        content.replaceChildren(el("p", { class: "soft", text: "Loading..." }));
+        window.scrollTo(0, 0);
+        try {
+          const result = await request;
+          if (content.isConnected) showResult(result);
+        } catch (e) {
+          content.replaceChildren(el("p", { class: "soft", text: "Couldn't load that. Go back and try again." }));
+        }
+      }
+
+      function list() {
+        title.hidden = false;
+        back.textContent = "Back to the lobby";
+        back.onclick = () => { readingPast = false; render(); };
+        load(connection.pastGames(), names => {
+          content.replaceChildren(...names.map(name =>
+            el("button", { class: "choice", text: name, onclick: () => open(name) })));
+          if (!names.length) content.append(el("p", { class: "soft", text: "No finished games yet." }));
+        });
+      }
+
+      function open(name) {
+        title.hidden = true;
+        back.textContent = "Back to the list";
+        back.onclick = list;
+        load(connection.pastGame(name), text => {
+          if (text === null) { list(); return; }
+          content.replaceChildren(
+            el("button", { text: "Download as a text file", onclick: () => J.download(name, text) }),
+            el("div", { class: "past-text", text }));
+        });
+      }
+
+      list();
     });
   }
 
@@ -147,7 +198,9 @@
     header.hidden = !s.you;
     if (s.you) document.getElementById("me").replaceChildren(J.icon(s.you.iconId), el("span", { text: s.you.name }));
 
+    if (s.stage !== "lobby" && s.stage !== "waiting") readingPast = false;
     if (s.stage === "join") showJoin();
+    else if (readingPast) showPast();
     else if (s.stage === "lobby") showLobby(false);
     else if (s.stage === "waiting") showLobby(true);
     else showGame();

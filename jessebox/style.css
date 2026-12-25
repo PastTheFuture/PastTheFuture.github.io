@@ -288,8 +288,14 @@ body.fitted {
 .grid-tile.empty .emoji { opacity: 0; transition: none; }
 @keyframes blink { from { opacity: .9; } to { opacity: .15; } }
 
-.drawer-button { display: flex; align-items: center; gap: .6rem; min-height: 3.6rem; margin-top: auto; background: var(--panel); text-align: left; }
-.latest { flex: 1; min-width: 0; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.bottom-bar { display: flex; gap: .6rem; height: 3.9rem; margin-top: auto; }
+.ear { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 6rem; padding: 0; border: 4px solid transparent; background: var(--text); background-clip: padding-box; color: var(--bg); touch-action: manipulation; }
+.ear .emoji { width: 1.9rem; height: 1.9rem; }
+.ear small { font-size: .75rem; }
+.ear.used { border-color: var(--accent); }
+.drawer-button { display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; padding: 0 1rem; background: var(--panel); text-align: left; }
+.drawer-title { display: flex; align-items: center; justify-content: space-between; }
+.latest { overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
 .unread { flex: none; min-width: 1.8rem; padding: .1rem .5rem; border-radius: 1rem; background: var(--accent); color: var(--on-accent); font-weight: 800; text-align: center; }
 /* Covers the grid. The clock, the sentence and the button that closes it stay in reach. */
 .drawer { position: absolute; right: 0; bottom: 5rem; left: 0; z-index: 1; display: flex; height: calc(var(--view-height) * .6 - 5rem); padding: .6rem .8rem; border-top: 3px solid var(--accent); border-radius: 1rem 1rem 0 0; background: var(--bg); box-shadow: 0 -.5rem 1.5rem #000a; }

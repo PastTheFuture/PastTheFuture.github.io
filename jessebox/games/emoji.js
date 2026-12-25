@@ -258,10 +258,12 @@
     gridBox.style.gridTemplateColumns = "repeat(" + COLUMNS + ", 1fr)";
     gridBox.style.gridTemplateRows = "repeat(" + Math.ceil(grid.length / COLUMNS) + ", minmax(0, 1fr))";
     const drawer = guessDrawer(api, view, you);
+    const ear = view.ear && J.el("button", { class: "ear", onclick: () => add(view.ear) },
+      J.emoji(view.ear), J.el("small", { text: "Sounds like" }));
     container.append(
       J.el("p", { class: "my-answer" }, J.el("span", { class: "soft", text: "Your answer: " }), J.el("strong", { text: view.answer })),
       J.el("div", { class: "sentence-bar" }, line, send),
-      gridBox, drawer.panel, drawer.button);
+      gridBox, drawer.panel, J.el("div", { class: "bottom-bar" }, ear, drawer.button));
 
     function add(id) {
       if (sentence.length >= view.sentenceMax) { J.toast("That's the most for one sentence. Send it!"); return; }
@@ -291,6 +293,7 @@
       if (!sentence.length) line.append(J.el("span", { class: "soft", text: "Tap emoji below" }));
       send.disabled = !sentence.length || paused || !!api.isPending("send");
       tiles.forEach((tile, i) => tile.update(grid[i], sentence));
+      if (ear) ear.classList.toggle("used", sentence.includes(view.ear));
     }
 
     return (v, me, snapshot) => {
@@ -313,7 +316,8 @@
     const latest = J.el("span", { class: "latest" });
     const unread = J.el("span", { class: "unread" });
     const label = J.el("strong");
-    const button = J.el("button", { class: "drawer-button quiet", onclick: () => { open = !open; refresh(); } }, label, latest, unread);
+    const button = J.el("button", { class: "drawer-button quiet", onclick: () => { open = !open; refresh(); } },
+      J.el("span", { class: "drawer-title" }, label, unread), latest);
     const choices = J.el("div", { class: "reactions" }, ...view.reactionChoices.map(id =>
       J.el("button", { onclick: () => react(id) }, J.emoji(id),
         view.reactionPoints > 0 && view.goodReactions.includes(id) && J.el("small", { text: "+" + view.reactionPoints }))));
@@ -350,7 +354,7 @@
       if (open && last) lastRead = last.number;
       const count = guesses.filter(g => g.number > lastRead).length;
       label.textContent = open ? "Close" : "Guesses";
-      latest.textContent = open || !last ? "" : last.from.name + ": " + last.text;
+      latest.textContent = open ? "" : !last ? "None yet" : last.from.name + ": " + last.text;
       unread.textContent = String(count);
       unread.hidden = !count;
     }

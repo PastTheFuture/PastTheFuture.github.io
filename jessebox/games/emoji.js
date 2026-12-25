@@ -63,7 +63,11 @@
     return {
       node, toBottom,
       // Keeps the list still while something in it is being used.
-      hold(on) { held = on; follow(); },
+      hold(on) {
+        held = on;
+        if (on) jump.hidden = true; // it could cover what is being used
+        follow();
+      },
       get messages() { return [...rows.values()].map(r => r.message); },
       update(view) {
         const newest = Math.max(0, ...rows.keys());
@@ -92,7 +96,7 @@
 
         if (older && !atBottom) box.scrollTop += box.scrollHeight - oldHeight;
         follow();
-        if (added && !atBottom) jump.hidden = false;
+        if (added && !atBottom && !held) jump.hidden = false;
 
         const now = performance.now();
         if (rows.size < Math.max(0, ...rows.keys()) && now - askedAt > HISTORY_RETRY_MS) {
@@ -311,7 +315,8 @@
     const label = J.el("strong");
     const button = J.el("button", { class: "drawer-button quiet", onclick: () => { open = !open; refresh(); } }, label, latest, unread);
     const choices = J.el("div", { class: "reactions" }, ...view.reactionChoices.map(id =>
-      J.el("button", { onclick: () => react(id) }, J.emoji(id))));
+      J.el("button", { onclick: () => react(id) }, J.emoji(id),
+        view.reactionPoints > 0 && view.goodReactions.includes(id) && J.el("small", { text: "+" + view.reactionPoints }))));
     let reactingTo = null;
     let open = false;
     let lastRead = 0;
@@ -363,7 +368,9 @@
         J.el("h1", { text: view.answer }),
         J.el("p", { text: view.guesser
           ? view.guesser.name + " got it! " + view.points + " points each for " + view.guesser.name + " and " + view.giver.name + "."
-          : "Nobody got it, so no points." })));
+          : "Nobody got it." }),
+        view.bonuses.length > 0 && J.el("p", { class: "soft", text: "Good guesses: "
+          + view.bonuses.map(b => b.name + " +" + b.points).join(", ") })));
     }
     const next = J.el("div");
     const scores = J.el("div");

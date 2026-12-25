@@ -294,4 +294,4 @@ body.fitted {
 /* Covers the grid. The clock, the sentence and the button that closes it stay in reach. */
 .drawer { position: absolute; right: 0; bottom: 5rem; left: 0; z-index: 1; display: flex; height: calc(var(--view-height) * .6 - 5rem); padding: .6rem .8rem; border-top: 3px solid var(--accent); border-radius: 1rem 1rem 0 0; background: var(--bg); box-shadow: 0 -.5rem 1.5rem #000a; }
 .reactions { display: flex; gap: .5rem; padding-left: 2.5rem; }
-.reactions button { padding: .45rem .7rem; background: var(--panel); border: 2px solid var(--line); }
+.reactions button { display: flex; align-items: center; gap: .3rem; padding: .45rem .6rem; background: var(--panel); border: 2px solid var(--line); color: var(--accent); }

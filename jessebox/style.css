@@ -288,6 +288,14 @@ body.fitted {
 .grid-tile.empty .emoji { opacity: 0; transition: none; }
 @keyframes blink { from { opacity: .9; } to { opacity: .15; } }
 
+/* The part that is still resting is darker. */
+.rerolls { display: grid; gap: .35rem; }
+.rerolls button { height: 2.6rem; padding: 0; border: 4px solid transparent; background: linear-gradient(to right, var(--line) calc((1 - var(--left)) * 100%), var(--panel) 0); background-clip: padding-box; color: var(--text); font-size: 1.05rem; opacity: 1; touch-action: manipulation; }
+.rerolls .ready { background: var(--accent); background-clip: padding-box; }
+.rerolls .ready:disabled { opacity: .5; }
+/* Two arrows in a circle. */
+.rerolls .ready::before { content: ""; display: block; height: 1.4rem; background: var(--on-accent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14-4L3 10M3 4v6h6M4 13a8 8 0 0 0 14 4l3-3M21 20v-6h-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+
 .bottom-bar { display: flex; gap: .6rem; height: 3.9rem; margin-top: auto; }
 .ear { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 6rem; padding: 0; border: 4px solid transparent; background: var(--text); background-clip: padding-box; color: var(--bg); touch-action: manipulation; }
 .ear .emoji { width: 1.9rem; height: 1.9rem; }

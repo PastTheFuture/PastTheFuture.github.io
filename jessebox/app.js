@@ -185,7 +185,7 @@
       const phaseId = s.phaseId;
       const api = {
         phaseId,
-        act: (type, data, onResult) => connection.act(phaseId, type, data, onResult),
+        act: (type, data, onResult, keepDraft) => connection.act(phaseId, type, data, onResult, keepDraft),
         draft: data => connection.draft(phaseId, data),
         isPending: type => connection.pending(phaseId, type)
       };

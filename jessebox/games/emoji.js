@@ -2,7 +2,6 @@
 (function (J) {
   "use strict";
 
-  const COLUMNS = 6;
   const GUESS_GAP_MS = 1100; // the server allows about one per second
   const HISTORY_RETRY_MS = 3000;
   const NEAR_BOTTOM_PX = 60;
@@ -101,7 +100,7 @@
         const now = performance.now();
         if (rows.size < Math.max(0, ...rows.keys()) && now - askedAt > HISTORY_RETRY_MS) {
           askedAt = now;
-          options.api.act("history", {});
+          options.api.act("history", {}, null, true);
         }
       }
     };
@@ -238,6 +237,10 @@
         const used = sentence.includes(shown);
         node.classList.toggle("used", used);
         if (timer && (used || shown === target)) stop();
+        else if (view.cooldowns && !used && shown !== target) {
+          show(target);
+          picture.animate([{ transform: "scale(.3)", opacity: 0 }, {}], 200);
+        }
         else if (!timer && !used && shown !== target) leave();
       }
     };
@@ -255,15 +258,16 @@
     const send = J.el("button", { text: "Send", onclick: sendSentence });
     const tiles = grid.map(() => gridTile(view, add));
     const gridBox = J.el("div", { class: "emoji-grid" }, ...tiles.map(t => t.node));
-    gridBox.style.gridTemplateColumns = "repeat(" + COLUMNS + ", 1fr)";
-    gridBox.style.gridTemplateRows = "repeat(" + Math.ceil(grid.length / COLUMNS) + ", minmax(0, 1fr))";
+    gridBox.style.gridTemplateColumns = "repeat(" + view.columns + ", 1fr)";
+    gridBox.style.gridTemplateRows = "repeat(" + Math.ceil(grid.length / view.columns) + ", minmax(0, 1fr))";
+    const rerolls = view.cooldowns && rerollButtons(api, view);
     const drawer = guessDrawer(api, view, you);
     const ear = view.ear && J.el("button", { class: "ear", onclick: () => add(view.ear) },
       J.emoji(view.ear), J.el("small", { text: "Sounds like" }));
     container.append(
       J.el("p", { class: "my-answer" }, J.el("span", { class: "soft", text: "Your answer: " }), J.el("strong", { text: view.answer })),
       J.el("div", { class: "sentence-bar" }, line, send),
-      gridBox, drawer.panel, J.el("div", { class: "bottom-bar" }, ear, drawer.button));
+      gridBox, rerolls && rerolls.node, drawer.panel, J.el("div", { class: "bottom-bar" }, ear, drawer.button));
 
     function add(id) {
       if (sentence.length >= view.sentenceMax) { J.toast("That's the most for one sentence. Send it!"); return; }
@@ -305,7 +309,62 @@
         sentence = v.sentence;
       }
       drawer.update(v);
+      if (rerolls) rerolls.update(v, paused);
       refresh();
+    };
+  }
+
+  // One under each column. A used one counts down until it works again.
+  function rerollButtons(api, view) {
+    let paused = false;
+    let timer = 0;
+    const type = i => "reroll " + i;
+    const columns = view.cooldowns.map((left, i) => {
+      const button = J.el("button", { "aria-label": "New emoji for column " + (i + 1), onclick: () => press(i) });
+      return { button, left, since: performance.now() };
+    });
+    const node = J.el("div", { class: "rerolls" }, ...columns.map(c => c.button));
+    node.style.gridTemplateColumns = "repeat(" + columns.length + ", 1fr)";
+
+    function press(i) {
+      if (paused || msLeft(columns[i]) > 0 || api.isPending(type(i))) return;
+      // Without waiting for the server, so it feels like a button.
+      set(i, view.cooldownMs);
+      api.act(type(i), {}, result => { if (!result.ok) { set(i, 0); refresh(); } }, true);
+      refresh();
+    }
+
+    function set(i, left) {
+      columns[i].left = left;
+      columns[i].since = performance.now();
+    }
+
+    // Stands still during a pause. Then the server sends the time that is left again.
+    function msLeft(column) {
+      return paused ? column.left : Math.max(0, column.left - (performance.now() - column.since));
+    }
+
+    function refresh() {
+      clearTimeout(timer);
+      let running = false;
+      for (const column of columns) {
+        const left = msLeft(column);
+        column.button.disabled = paused || left > 0;
+        column.button.textContent = left > 0 ? String(Math.ceil(left / 1000)) : "";
+        column.button.classList.toggle("ready", left <= 0);
+        column.button.style.setProperty("--left", left / view.cooldownMs);
+        running = running || left > 0;
+      }
+      if (running && !paused) timer = setTimeout(() => { if (node.isConnected) refresh(); }, 100);
+    }
+
+    return {
+      node,
+      update(v, isPaused) {
+        paused = isPaused;
+        v.cooldowns.forEach((left, i) => { if (!api.isPending(type(i))) set(i, left); });
+        refresh();
+      }
     };
   }
 
@@ -341,7 +400,7 @@
     }
 
     function react(id) {
-      api.act("react", { number: reactingTo, reaction: id });
+      api.act("react", { number: reactingTo, reaction: id }, null, true);
       closeReactions();
     }
 

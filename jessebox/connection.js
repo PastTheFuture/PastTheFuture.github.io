@@ -227,12 +227,12 @@
     }
 
     // Saved before sending and only removed once the server answers. onResult(result) is optional,
-    // and doesn't survive a reload.
-    act(phaseId, type, data, onResult) {
+    // and doesn't survive a reload. An action normally replaces the draft before it, unless keepDraft.
+    act(phaseId, type, data, onResult, keepDraft) {
       if (this.pending(phaseId, type)) return;
       const action = { actionId: randomId(), phaseId, type, data };
       J.store.set("outbox", this.outbox().concat(action));
-      this.latestDraft = null;
+      if (!keepDraft) this.latestDraft = null;
       if (onResult) this.onResult.set(action.actionId, onResult);
       this.events.onPending();
       this.send(action);

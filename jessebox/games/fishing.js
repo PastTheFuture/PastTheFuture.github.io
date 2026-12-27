@@ -10,6 +10,7 @@
   const FROZEN_MS = 2000;       // the phone was locked
   const TUG_DEGREES = 25;       // what a tug button counts for
   const FULL_TILT = 22;         // tilting further doesn't help
+  const STEER_TILT = 30;        // the bobber turns as much as it can
   const SLACK = .08, DANGER = .75;
 
   const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
@@ -277,24 +278,40 @@
       }
     }
 
+    // Pulling in the bobber while nothing bites. The server moves it, and ends the cast at the shore.
+    let wound = 0, woundSent = 0, woundCast = -1;
+    function stepWait(now, ms) {
+      if (circles.speed > .1) wound += Math.min(circles.speed, 4.5) * ms / 1000;
+      if (view.state !== "waiting" || wound - woundSent < .02 || now - lastReport < REPORT_MS) return;
+      lastReport = now;
+      woundSent = wound;
+      const steer = usesButtons() ? keyTug || tug : clamp(motion.tilt / STEER_TILT, -1, 1);
+      api.draft({ cast: view.cast, circles: Math.round(wound * 100), steer: Math.round(steer * 100) }, REPORT_MS);
+    }
+
+    function drawReel() {
+      handle.style.transform = "rotate(" + circles.angle + "rad)";
+      tugs.forEach((button, i) => button.setAttribute("aria-pressed", String((keyTug || tug) === (i ? 1 : -1))));
+    }
+
     // ------------------------------------------------ Panels
 
     const castPanel = el("div", { class: "panel" }, card,
       el("div", { class: "baits" }, ...baitButtons),
       el("div", { class: "aim-row" }, aimLeft, el("div", { class: "aim-bar" }, aimDot), aimRight),
       el("div", { class: "power" }, meter, el("s"), el("s"), el("s")), hold);
+    // Waiting and fighting share the reel, so a finger can stay on it when something bites.
     const waitText = el("h1");
-    const reelIn = el("button", { class: "quiet", text: "Reel in", onclick: () => api.act("reelin", { cast: view.cast }) });
-    const waitPanel = el("div", { class: "panel middle" }, el("div", { class: "bobber" }), waitText,
-      el("p", { class: "soft", text: "Watch your phone! It lights up when something bites." }), reelIn);
-    const tugRow = el("div", { class: "tug-row" }, ...tugs);
-    const fightPanel = el("div", { class: "panel fight" }, pullLamp,
+    const waitHelp = el("p", { class: "soft" });
+    const waitHead = el("div", { class: "line-head wait" }, waitText, waitHelp);
+    const fightHead = el("div", { class: "line-head" }, pullLamp,
       el("label", { text: "Tension" }), el("div", { class: "tension" }, tensionBar),
-      el("label", { text: "Distance" }), el("div", { class: "distance" }, distanceBar),
-      tugRow, reel);
+      el("label", { text: "Distance" }), el("div", { class: "distance" }, distanceBar));
+    const tugRow = el("div", { class: "tug-row" }, ...tugs);
+    const linePanel = el("div", { class: "panel line" }, waitHead, fightHead, tugRow, reel);
     const stillOn = el("h1", { text: "Quick, there's a fish on your line!" });
     const gate = el("div", {}, stillOn, rodSwitch(show));
-    container.append(gate, castPanel, waitPanel, fightPanel, bite);
+    container.append(gate, castPanel, linePanel, bite);
     container.addEventListener("contextmenu", e => e.preventDefault()); // from holding the button
 
     function pickPanel() {
@@ -311,8 +328,9 @@
       gate.hidden = panel !== "gate";
       stillOn.hidden = view.state !== "bite" && view.state !== "reeling";
       castPanel.hidden = panel !== "cast";
-      waitPanel.hidden = panel !== "wait";
-      fightPanel.hidden = panel !== "fight";
+      linePanel.hidden = panel === "gate" || panel === "cast";
+      fightHead.hidden = panel !== "fight";
+      waitHead.hidden = !fightHead.hidden;
       bite.hidden = panel !== "bite";
       if (panel === "bite" && biteCast !== view.cast) {
         biteCast = view.cast;
@@ -322,7 +340,12 @@
         beep(990, .4);
       }
       if (panel === "fight" && (!fight || fight.cast !== view.cast)) startFight();
-      if (panel !== "fight") fight = null;
+      if (panel !== "fight") { fight = null; linePanel.classList.remove("danger", "slack"); }
+      if (panel === "wait" && woundCast !== view.cast) {
+        woundCast = view.cast;
+        wound = woundSent = tug = 0;
+        circles.reset();
+      }
       if (panel !== "cast") { holding = null; flicked = null; letGoAt = 0; }
       if (panel === "cast" && before !== "cast") aim = usesButtons() ? aim : 0;
       const buttons = usesButtons();
@@ -330,8 +353,8 @@
       const casting = api.isPending("cast");
       hold.disabled = !!casting || view.timeUp || paused;
       waitText.textContent = view.state === "waiting" ? "Waiting for a bite..." : "...";
-      reelIn.hidden = view.state !== "waiting";
-      reelIn.disabled = !!api.isPending("reelin");
+      waitHelp.textContent = "Your phone lights up when something bites. Trace circles to pull the bobber in, and "
+        + (buttons ? "use the buttons" : "tilt") + " to steer it.";
       showCard();
       showBait();
     }
@@ -388,11 +411,9 @@
       if (pullLamp.textContent !== text) pullLamp.textContent = text;
       pullLamp.className = "pull " + look;
       tensionBar.style.transform = "scaleX(" + clamp(fight.tension, 0, 1) + ")";
-      fightPanel.classList.toggle("danger", danger);
-      fightPanel.classList.toggle("slack", slack);
+      linePanel.classList.toggle("danger", danger);
+      linePanel.classList.toggle("slack", slack);
       distanceBar.style.transform = "scaleX(" + clamp(fight.left, 0, 1) + ")";
-      handle.style.transform = "rotate(" + circles.angle + "rad)";
-      tugs.forEach((button, i) => button.setAttribute("aria-pressed", String((keyTug || tug) === (i ? 1 : -1))));
       if (danger && now % 400 < 20) buzz(60);
     }
 
@@ -417,6 +438,8 @@
           show();
         }
       }
+      if (panel === "wait") stepWait(now, ms);
+      if (panel === "wait" || fight) drawReel();
       if (fight) stepFight(ms);
       if (fight) drawFight(now);
     }

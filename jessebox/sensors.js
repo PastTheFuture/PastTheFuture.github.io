@@ -193,7 +193,8 @@
       "Casts: " + seen.casts.length + ", button lost: " + seen.slips,
       "Hook times: " + numbers(seen.bites, 2),
       "Fastest circles: " + seen.reel.toFixed(1) + " per second",
-      "Screen stays on: " + seen.lock
+      "Screen stays on: " + seen.lock,
+      "Vibration: " + (navigator.vibrate ? "available" : "not supported")
     ].join("\n");
   }
   const copy = el("button", { text: "Copy results", async onclick() {

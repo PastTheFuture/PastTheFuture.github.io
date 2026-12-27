@@ -186,7 +186,8 @@
       const api = {
         phaseId,
         act: (type, data, onResult, keepDraft) => connection.act(phaseId, type, data, onResult, keepDraft),
-        draft: data => connection.draft(phaseId, data),
+        draft: (data, gapMs) => connection.draft(phaseId, data, gapMs),
+        fileUrl: path => connection.address + path, // straight from the game server
         isPending: type => connection.pending(phaseId, type)
       };
       const update = J.games[s.gameId].create(s.screen, c, api, s.view, s.you);

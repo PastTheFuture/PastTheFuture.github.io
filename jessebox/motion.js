@@ -15,13 +15,14 @@
 
   const motion = J.motion = {
     // How hard a swing has to be, in m/s². Low on purpose: swinging harder does nothing extra.
-    flickNeeded: 14,
+    flickNeeded: 12,
     state: "off",          // off, asking, waiting, on, denied, missing
     tilt: 0,               // Degrees. Below 0 is left, above 0 is right.
     push: 0,               // How hard the phone moves right now, in m/s², without gravity.
     tiltSource: "none",    // orientation, gravity or none
     onflick: null,         // Called with how hard the swing was.
     onstate: null,
+    needsTap: asks(window.DeviceMotionEvent) || asks(window.DeviceOrientationEvent),
     start, stop
   };
 

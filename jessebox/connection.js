@@ -256,10 +256,11 @@
       this.events.onPending();
     }
 
-    draft(phaseId, data) {
+    // Sends the latest data at most once per gapMs.
+    draft(phaseId, data, gapMs) {
       this.latestDraft = { actionId: "draft", phaseId, type: "draft", data };
       if (this.draftTimer) return;
-      const wait = Math.max(0, 400 - (performance.now() - this.lastDraftSent));
+      const wait = Math.max(0, (gapMs || 400) - (performance.now() - this.lastDraftSent));
       this.draftTimer = setTimeout(() => { this.draftTimer = null; this.sendDraft(); }, wait);
     }
 

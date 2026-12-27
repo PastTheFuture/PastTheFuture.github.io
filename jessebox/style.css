@@ -323,11 +323,12 @@ body.fitted {
 .catch { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; padding: .5rem; border-radius: 1rem; background: var(--panel); text-align: center; line-height: 1.25; }
 .catch.got { border: 3px solid var(--accent); }
 .catch b { font-size: 1.25rem; }
-.worth { display: flex; align-items: center; justify-content: center; gap: .4rem; }
-.worth span { margin-right: .4rem; color: var(--accent); font-size: 1.5rem; font-weight: 800; }
+.worth span { color: var(--accent); font-size: 1.5rem; font-weight: 800; }
 
-.baits { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
-.bait { display: flex; flex-direction: column; align-items: center; padding: .3rem 0; border: 3px solid transparent; background: var(--panel); color: var(--soft); font-size: .9rem; font-weight: 600; }
+.baits { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.bait { display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .35rem .3rem; border: 3px solid transparent; background: var(--panel); color: var(--soft); font-size: .85rem; font-weight: 600; line-height: 1.2; }
+.bait span { text-wrap: balance; }
+.bait b { display: flex; align-items: center; gap: .3rem; font-size: 1.05rem; }
 .bait[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
 
 .aim-row { display: flex; align-items: center; gap: .5rem; }

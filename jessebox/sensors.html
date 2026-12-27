@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
   <meta charset="utf-8">
   <title>Jessebox sensor test</title>
@@ -11,16 +11,18 @@
   <!-- This page talks to nobody. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261227123031">
-  <link rel="stylesheet" href="sensors.css?v=20261227123031">
+  <link rel="stylesheet" href="style.css?v=20261227130136">
+  <link rel="stylesheet" href="sensors.css?v=20261227130136">
 </head>
-<body>
+<!-- The language is here and not on <html>, because Firefox on Android offers to summarize
+     pages in a language it knows when the phone is shaken, and only looks at <html>. -->
+<body lang="en">
   <main id="screen"></main>
   <div id="toast" role="alert" hidden></div>
 
-  <script src="version.js?v=20261227123031"></script>
-  <script src="ui.js?v=20261227123031"></script>
-  <script src="motion.js?v=20261227123031"></script>
-  <script src="sensors.js?v=20261227123031"></script>
+  <script src="version.js?v=20261227130136"></script>
+  <script src="ui.js?v=20261227130136"></script>
+  <script src="motion.js?v=20261227130136"></script>
+  <script src="sensors.js?v=20261227130136"></script>
 </body>
 </html>

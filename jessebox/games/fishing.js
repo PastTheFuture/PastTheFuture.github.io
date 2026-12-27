@@ -141,14 +141,13 @@
     // ------------------------------------------------ Casting
 
     let holding = null, holdMs = 0, flicked = null, letGoAt = 0, aim = 0, aimChangedAt = 0;
-    let bait = J.store.get("bait");
-    if (!view.baits.some(b => b.id === bait)) bait = view.baits[0].id;
+    let bait = view.bait;                // the last one, or what everyone starts with
     const recent = [];                   // the tilt just before, because a flick twists the phone
 
     const card = el("div", { class: "catch" });
     const baitButtons = view.baits.map(b => el("button", {
-      class: "bait", onclick: () => { bait = b.id; J.store.set("bait", bait); showBait(); }
-    }, J.emoji(b.emoji), el("span", { text: b.id })));
+      class: "bait", onclick: () => { bait = b.id; showBait(); }
+    }, el("b", {}, J.emoji(b.emoji), b.id), el("span", { text: b.text })));
     function showBait() {
       view.baits.forEach((b, i) => baitButtons[i].setAttribute("aria-pressed", String(b.id === bait)));
     }
@@ -347,12 +346,12 @@
       if (last && last.sprite) {
         card.append(fishPicture(api, last.sprite, 230, 96), el("b", { text: last.title }),
           el("p", { class: "soft", text: last.detail }),
-          el("p", { class: "worth" }, el("span", { text: "+" + last.value }), J.emoji(last.bait), el("small", { text: "is its favorite" })));
+          el("p", { class: "worth" }, el("span", { text: "+" + last.value })));
       } else if (last) {
         card.append(el("b", { text: last.title }), el("p", { class: "soft", text: last.detail }));
       } else {
         card.append(el("b", { text: "Pick a bait and cast!" }),
-          el("p", { class: "soft", text: "Jumping fish on the big screen show which one they like." }));
+          el("p", { class: "soft", text: "Then aim for the shadows on the big screen." }));
       }
       if (view.timeUp) card.append(el("p", { class: "error", text: "The time is up!" }));
     }

@@ -63,12 +63,14 @@ window.Jessebox = { games: {} };
     const response = await fetch("icons/icons.json", { cache: "no-cache" });
     J.icons = await response.json();
   };
+  // What the players picked, by icon. Someone who left keeps theirs, so their old haikus don't change.
+  J.iconColors = {};
   J.icon = function (id, extraClass) {
     const icon = J.icons.find(i => i.id === id);
     const image = J.el("img", { class: "icon " + (extraClass || ""), alt: "" });
     if (icon) {
       image.src = "icons/" + encodeURIComponent(icon.file);
-      image.style.background = icon.color;
+      image.style.background = J.iconColors[id] || icon.color;
     }
     return image;
   };

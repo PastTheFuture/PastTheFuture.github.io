@@ -74,6 +74,13 @@
   function showJoin() {
     show("join", false, c => {
       let picked = J.store.get("icon");
+      // Without a color of their own, players get the icon's, or the closest one that's free.
+      let ownColor = J.store.get("color"), color = null;
+      const swatches = snapshot.colors.map((value, i) => {
+        const swatch = el("button", { "aria-label": "Color " + (i + 1), onclick: () => { ownColor = value; refresh(snapshot); } });
+        swatch.style.backgroundColor = value;
+        return swatch;
+      });
       const name = el("input", {
         id: "name", type: "text", maxlength: String(connection.nameMaxLength), autocomplete: "off", enterkeyhint: "done"
       });
@@ -92,7 +99,8 @@
         button.disabled = true;
         J.store.set("name", name.value.trim());
         J.store.set("icon", picked);
-        const result = await connection.join(name.value, picked);
+        J.store.set("color", ownColor);
+        const result = await connection.join(name.value, picked, color);
         button.disabled = false;
         if (!result.ok) message.textContent = result.error;
       }
@@ -104,15 +112,35 @@
           tiles[i].disabled = taken.includes(icon.id);
           tiles[i].setAttribute("aria-pressed", String(icon.id === picked));
         });
+
+        const free = s.colors.filter(c => !s.takenColors.includes(c));
+        const icon = J.icons.find(i => i.id === picked);
+        color = free.includes(ownColor) ? ownColor : closest(ownColor || (icon ? icon.color : s.colors[0]), free);
+        s.colors.forEach((value, i) => {
+          swatches[i].disabled = !free.includes(value);
+          swatches[i].setAttribute("aria-pressed", String(value === color && !!(icon || ownColor)));
+        });
+        // The picked icon shows how it's going to look. The others keep their own colors.
+        J.icons.forEach((icon, i) => {
+          tiles[i].firstChild.style.background = icon.id === picked ? color : icon.color;
+        });
       }
 
       c.append(
         el("h1", { text: "Join the game" }),
         el("label", { for: "name", text: "Your name" }), name,
         el("label", { text: "Your icon" }), el("div", { class: "icon-grid" }, ...tiles),
+        el("label", { text: "Your color" }), el("div", { class: "color-grid" }, ...swatches),
         message, button, footer());
       return refresh;
     });
+  }
+
+  function closest(color, colors) {
+    const parts = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16));
+    const wanted = parts(color);
+    const distance = c => parts(c).reduce((sum, part, i) => sum + (part - wanted[i]) ** 2, 0);
+    return colors.reduce((best, c) => distance(c) < distance(best) ? c : best);
   }
 
   function showLobby(waiting) {
@@ -124,7 +152,7 @@
         return;
       }
       c.append(el("p", { class: "soft", text: "The host will start the game soon." }), count, pastButton(),
-        el("button", { class: "quiet", text: "Change name or icon", onclick: () => connection.leave() }));
+        el("button", { class: "quiet", text: "Change name, icon or color", onclick: () => connection.leave() }));
       return s => { count.textContent = s.playerCount + " / " + s.playerCap + " players"; };
     });
   }
@@ -199,6 +227,7 @@
     const s = snapshot;
     if (!s) return;
     header.hidden = !s.you;
+    Object.assign(J.iconColors, s.iconColors);
     if (s.you) document.getElementById("me").replaceChildren(J.icon(s.you.iconId), el("span", { text: s.you.name }));
 
     if (s.stage !== "lobby" && s.stage !== "waiting") readingPast = false;

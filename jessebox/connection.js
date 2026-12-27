@@ -187,11 +187,11 @@
 
     // ------------------------------------------------------------ Joining
 
-    async join(name, iconId) {
+    async join(name, iconId, color) {
       // Made here and saved first, so a lost reply can't leave a player without their token.
       if (!J.store.get("token")) J.store.set("token", randomId());
       try {
-        return await withTimeout(this.hub.invoke("Join", { token: J.store.get("token"), name, iconId }), 8000);
+        return await withTimeout(this.hub.invoke("Join", { token: J.store.get("token"), name, iconId, color }), 8000);
       } catch (e) {
         return { ok: false, error: "Lost the connection. Try again in a moment." };
       }

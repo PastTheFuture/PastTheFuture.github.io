@@ -308,7 +308,7 @@
       el("label", { text: "Tension" }), el("div", { class: "tension" }, tensionBar),
       el("label", { text: "Distance" }), el("div", { class: "distance" }, distanceBar));
     const tugRow = el("div", { class: "tug-row" }, ...tugs);
-    const linePanel = el("div", { class: "panel line" }, waitHead, fightHead, tugRow, reel);
+    const linePanel = el("div", { class: "panel rod" }, waitHead, fightHead, tugRow, reel);
     const stillOn = el("h1", { text: "Quick, there's a fish on your line!" });
     const gate = el("div", {}, stillOn, rodSwitch(show));
     container.append(gate, castPanel, linePanel, bite);

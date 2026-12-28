@@ -250,10 +250,10 @@
     }
 
     function stepFight(ms) {
-      const { tier, turns, strength, slackMs } = view.fight, seconds = ms / 1000;
+      const { tier, turns, strength, slackMs, calm } = view.fight, seconds = ms / 1000;
       const speed = Math.min(circles.speed, 4.5);
       fight.change -= ms;
-      if (fight.change <= 0) nextMove();
+      if (fight.change <= 0 && !calm) nextMove();
       const tilt = usesButtons() ? (keyTug || tug) * TUG_DEGREES : motion.tilt;
       // 1 when tilted fully against the pull. Tilting along with the fish makes it worse.
       const against = fight.pull ? clamp(-fight.pull * tilt / FULL_TILT, -.5, 1) : 0;
@@ -263,7 +263,8 @@
       fight.left -= speed * seconds / turns * (fight.pull ? .4 + .6 * good : 1);
       if (fight.pull) fight.left += strength * .05 * (1 - good) * seconds;
       fight.left = Math.min(1, fight.left);
-      fight.slack = fight.tension < SLACK ? fight.slack + ms : Math.max(0, fight.slack - ms * 2);
+      // Junk never pulls, and can't swim off a slack line either.
+      fight.slack = fight.tension < SLACK && !calm ? fight.slack + ms : Math.max(0, fight.slack - ms * 2);
       fight.against = good;
 
       if (fight.left <= 0) endFight("landed");

@@ -453,8 +453,8 @@
     };
   }
 
-  function finalView(container, view, you) {
-    container.append(J.el("h1", { text: "Final scores" }), J.scoreList(view.scores, you.id),
+  function finalView(container, api, view, you) {
+    container.append(J.el("h1", { text: "Final scores" }), J.scoreList(view.scores, you.id), J.leaderboardButton(api, view),
       J.el("button", { class: "quiet", text: "Download this game as a text file",
         onclick: () => J.download(view.savedName, view.savedText) }));
     return () => {};
@@ -466,7 +466,7 @@
       if (screen === "give") return giveView(container, api, view, you);
       if (screen === "guess") return guessView(container, api, view, you);
       if (screen === "between") return betweenView(container, api, view, you);
-      return finalView(container, view, you);
+      return finalView(container, api, view, you);
     }
   };
 })(window.Jessebox);

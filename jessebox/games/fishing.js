@@ -494,7 +494,8 @@
     const places = { 1: "You won!", 2: "2nd place", 3: "3rd place" };
     container.append(
       el("h1", { text: view.count ? places[view.rank] || view.rank + "th place" : "No fish for you today" }),
-      el("p", { class: "soft", text: view.count === 1 ? "1 fish, worth " + you.score : view.count + " fish, worth " + you.score }),
+      el("p", { class: "soft", text: view.count + " fish, worth " + you.score + (view.average ? ", average " + view.average : "") }),
+      J.leaderboardButton(api, view, [{ id: "fishing", title: "Most points" }, { id: "fishingcatches", title: "Most catches" }]),
       el("div", { class: "catch-list" }, ...view.catches.map(c => el("div", {},
         el("span", { class: "fish-box" }, fishPicture(api, c.sprite, 72, 48)),
         el("span", { class: "name" }, el("b", { text: c.title }), el("small", { text: c.detail })),

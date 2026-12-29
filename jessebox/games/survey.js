@@ -236,11 +236,11 @@
     return () => {};
   }
 
-  function scoresView(container, view, isFinal) {
+  function scoresView(container, api, view, isFinal) {
     const scores = J.el("div");
     container.append(J.el("h1", { text: isFinal ? "Final scores" : "Scores" }), scores);
     if (isFinal)
-      container.append(J.el("button", { class: "quiet", text: "Download this game as a text file",
+      container.append(J.leaderboardButton(api, view), J.el("button", { class: "quiet", text: "Download this game as a text file",
         onclick: () => J.download(view.savedName, view.savedText) }));
     return (v, you) => scores.replaceChildren(J.scoreList(v.scores, you.id));
   }
@@ -253,8 +253,8 @@
         case "write": return writeView(container, api, view);
         case "chips": return chipsView(container, api, view);
         case "grid": return gridView(container, api, view);
-        case "scores": return scoresView(container, view, false);
-        case "final": return scoresView(container, view, true);
+        case "scores": return scoresView(container, api, view, false);
+        case "final": return scoresView(container, api, view, true);
         default: return resultView(container);
       }
     }

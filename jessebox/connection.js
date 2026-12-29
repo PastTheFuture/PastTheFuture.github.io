@@ -218,6 +218,9 @@
     // The text of one of them, or null if it's gone.
     pastGame(name) { return withTimeout(this.hub.invoke("PastGame", name), 8000); }
 
+    // The best results of one game, best first.
+    leaderboard(boardId) { return withTimeout(this.hub.invoke("Leaderboard", boardId), 8000); }
+
     // ------------------------------------------------------------ Actions
 
     outbox() { return J.store.get("outbox") || []; }

@@ -219,6 +219,12 @@ window.Jessebox = { games: {} };
     };
   };
 
+  // For the end of a game. Its own results are marked in the list.
+  // boards: [{ id, title }] for a game with more than one.
+  J.leaderboardButton = function (api, view, boards) {
+    return J.el("button", { text: "Leaderboard", onclick: () => api.showLeaderboard(view.savedName, boards) });
+  };
+
   J.scoreList = function (scores, myId) {
     return J.el("ol", { class: "scores" }, ...scores.map(row =>
       J.el("li", { class: row.playerId === myId ? "you" : "" },

@@ -15,7 +15,7 @@
   let deadline = 0;    // on this phone's own steady clock
   let resumeAt = 0;
   let lostSince = 0;
-  let readingPast = false; // looking at earlier games instead of the lobby
+  let reading = null; // {} for the past games, { boards, id, game } for a leaderboard
 
   // ---------------------------------------------------------------- Showing screens
 
@@ -158,16 +158,18 @@
   }
 
   function pastButton() {
-    return el("button", { class: "quiet", text: "Past games", onclick: () => { readingPast = true; render(); } });
+    return el("button", { class: "quiet", text: "Past games", onclick: () => { reading = {}; render(); } });
   }
 
-  // The list of earlier games, and the text of the one that was tapped.
-  function showPast() {
-    show("past", false, c => {
-      const title = el("h1", { text: "Past games" });
+  // A list with a text behind every entry: the past games, or the best results of one game.
+  function showReading() {
+    const board = reading.id ? reading : null;
+    show(board ? "board" : "past", false, c => {
+      const title = el("h1", { text: board ? "Leaderboard" : "Past games" });
       const back = el("button", { class: "quiet" });
       const content = el("div", { class: "past" });
-      c.append(title, back, content);
+      const tabs = el("div", { class: "board-tabs" });
+      c.append(title, back, tabs, content);
 
       async function load(request, showResult) {
         content.replaceChildren(el("p", { class: "soft", text: "Loading..." }));
@@ -182,21 +184,39 @@
 
       function list() {
         title.hidden = false;
-        back.textContent = "Back to the lobby";
-        back.onclick = () => { readingPast = false; render(); };
-        load(connection.pastGames(), names => {
-          content.replaceChildren(...names.map(name =>
+        tabs.replaceChildren(...(board && board.boards || []).map(b =>
+          el("button", { class: b.id === board.id ? "" : "quiet", text: b.title, onclick: () => { board.id = b.id; list(); } })));
+        back.textContent = board ? "Back" : "Back to the lobby";
+        back.onclick = () => { reading = null; render(); };
+        load(board ? connection.leaderboard(board.id) : connection.pastGames(), entries => {
+          content.replaceChildren(...entries.map(board ? boardRow : name =>
             el("button", { class: "choice", text: name, onclick: () => open(name) })));
-          if (!names.length) content.append(el("p", { class: "soft", text: "No finished games yet." }));
+          if (!entries.length) content.append(el("p", { class: "soft", text: board ? "No results yet." : "No finished games yet." }));
         });
+      }
+
+      function boardRow(row) {
+        const icon = J.icon(row.iconId);
+        icon.style.background = row.color; // the one they had back then
+        const [year, month, day] = row.game.slice(0, 10).split("-");
+        const date = new Date(year, month - 1, day).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+        const mine = row.game === board.game && row.name === snapshot.you.name;
+        return el("button", { class: "choice board-row" + (mine ? " you" : ""), onclick: () => open(row.game) },
+          el("span", { text: String(row.rank) }), icon,
+          el("span", { class: "name" }, el("span", { text: row.name }), el("small", { text: row.detail ? date + ", " + row.detail : date })),
+          el("span", { class: "points", text: String(row.score) }));
       }
 
       function open(name) {
         title.hidden = true;
+        tabs.replaceChildren();
         back.textContent = "Back to the list";
         back.onclick = list;
         load(connection.pastGame(name), text => {
-          if (text === null) { list(); return; }
+          if (text === null) {
+            content.replaceChildren(el("p", { class: "soft", text: "That game isn't saved anymore." }));
+            return;
+          }
           content.replaceChildren(
             el("button", { text: "Download as a text file", onclick: () => J.download(name, text) }),
             el("div", { class: "past-text", text }));
@@ -217,6 +237,8 @@
         draft: (data, gapMs) => connection.draft(phaseId, data, gapMs),
         fileUrl: path => connection.address + path, // straight from the game server
         clockLeft,
+        // game: the one that just ended, to mark this player's result
+        showLeaderboard: (game, boards) => { reading = { boards, id: boards ? boards[0].id : s.gameId, game }; render(); },
         isPending: type => connection.pending(phaseId, type)
       };
       const update = J.games[s.gameId].create(s.screen, c, api, s.view, s.you);
@@ -231,9 +253,10 @@
     Object.assign(J.iconColors, s.iconColors);
     if (s.you) document.getElementById("me").replaceChildren(J.icon(s.you.iconId), el("span", { text: s.you.name }));
 
-    if (s.stage !== "lobby" && s.stage !== "waiting") readingPast = false;
+    // The end of a game waits for the host, so there is time to read.
+    if (s.stage !== "lobby" && s.stage !== "waiting" && s.screen !== "final") reading = null;
     if (s.stage === "join") showJoin();
-    else if (readingPast) showPast();
+    else if (reading) showReading();
     else if (s.stage === "lobby") showLobby(false);
     else if (s.stage === "waiting") showLobby(true);
     else showGame();

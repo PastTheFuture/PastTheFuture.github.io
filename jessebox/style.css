@@ -388,3 +388,39 @@ body.fitted {
 .catch-list .name { flex: 1; min-width: 0; line-height: 1.25; }
 .catch-list small { display: block; color: var(--soft); }
 .catch-list .points { color: var(--accent); font-weight: 800; }
+
+/* ---------------------------------------------------------------- Survey */
+
+.survey-rules { display: flex; flex-direction: column; gap: .6rem; margin: 0; padding-left: 1.3rem; }
+.survey-task { display: flex; flex-direction: column; gap: .6rem; padding: .9rem; border-radius: .7rem; background: var(--panel); font-weight: 700; }
+.survey-task input { background: var(--bg); }
+
+.survey-chips { display: grid; grid-template-columns: 1fr 1fr auto; gap: .5rem; }
+.survey-chip { display: flex; flex-direction: column; min-width: 0; padding: .4rem .6rem; border: 3px solid transparent; background: var(--panel); color: var(--text); text-align: left; line-height: 1.25; }
+.survey-chip b { color: var(--accent); }
+.survey-chip.high b { color: var(--good); }
+.survey-chip.low b { color: #7cc8ff; }
+.survey-chip small { overflow: hidden; color: var(--soft); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.survey-chip[aria-pressed="true"] { border-color: var(--text); }
+.survey-chip:disabled { opacity: 1; }
+
+.survey-answer { display: flex; align-items: center; gap: .7rem; min-height: 3.6rem; }
+.survey-answer > span:first-child { flex: 1; min-width: 0; }
+.survey-marks { display: flex; flex: none; gap: .3rem; }
+.survey-marks i { min-width: 1.7rem; height: 1.7rem; padding: 0 .5rem; border-radius: 1rem; background: var(--accent); color: var(--on-accent); font-size: .9rem; font-style: normal; font-weight: 800; line-height: 1.7rem; }
+.survey-marks i.high { background: var(--good); }
+.survey-marks i.low { background: #7cc8ff; }
+
+.survey-shown { display: flex; flex-wrap: wrap; gap: .3rem .4rem; }
+.survey-shown span { padding: .15rem .6rem; border-radius: .5rem; background: var(--panel); color: var(--accent); font-weight: 800; }
+.survey-shown b { color: var(--text); }
+.survey-cell { display: flex; align-items: center; gap: .8rem; padding: .7rem .8rem; }
+.survey-letter { flex: none; width: 1.5rem; color: var(--accent); font-size: 1.3rem; font-weight: 900; text-align: center; }
+
+.survey-lines { display: flex; flex-direction: column; gap: .5rem; }
+.survey-lines > div { display: flex; align-items: center; gap: .8rem; padding: .7rem .9rem; border-radius: .7rem; background: var(--panel); }
+.survey-lines p { flex: 1; min-width: 0; }
+.survey-lines small { display: block; color: var(--soft); }
+.survey-lines strong { color: var(--good); font-size: 1.3rem; }
+.survey-lines .none { color: var(--soft); }
+.survey-nothing { text-align: center; }

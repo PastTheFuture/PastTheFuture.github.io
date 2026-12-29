@@ -171,6 +171,7 @@
   function gridView(container, api, view) {
     let picked = "";
     const answers = J.el("div", { class: "survey-shown", role: "status" });
+    const next = J.el("p", { class: "soft survey-next" });
     const button = J.el("button", { onclick: () => { api.act("lock", { letter: picked }); } });
     const cells = view.cells.map(cell => {
       const card = J.el("button", { class: "choice survey-cell", onclick: () => { picked = cell.letter; refresh(); } },
@@ -178,7 +179,7 @@
       return { cell, card };
     });
     container.append(
-      J.el("div", { class: "desk" }, answers, button),
+      J.el("div", { class: "desk" }, answers, next, button),
       J.el("div", { class: "choices" }, ...cells.map(c => c.card)));
 
     let latest = view;
@@ -188,19 +189,25 @@
       const letter = v.locked || picked;
       answers.replaceChildren(...v.answers.map(a =>
         J.el("span", {}, J.el("b", { text: a.text }), " " + a.points)));
-      if (!v.answers.length)
-        answers.append(J.el("p", { class: "soft", text: "Which of these questions do the answers belong to? The first one is on its way." }));
-      button.disabled = !!locked || !letter || !v.answers.length;
+      countDown();
+      button.disabled = !!locked || !letter;
       button.textContent = v.locked ? v.locked + " is locked in for " + v.worth
         : locked ? "Sending..."
-        : !letter ? "Pick a question" + (v.answers.length ? " for " + v.worth : "")
-        : v.answers.length ? "Lock in " + letter + " for " + v.worth : "Wait for the first answer";
+        : letter ? "Lock in " + letter + " for " + v.worth : "Pick a question for " + v.worth;
       for (const { cell, card } of cells) {
         card.disabled = !!locked;
         card.classList.toggle("picked", cell.letter === letter);
         card.setAttribute("aria-pressed", String(cell.letter === letter));
       }
     }
+
+    function countDown() {
+      const seconds = Math.max(0, Math.ceil(api.clockLeft() / 1000) - latest.nextAt);
+      next.textContent = latest.nextAt ? "Next answer in " + seconds + "..." : "That was the last answer";
+    }
+    const ticking = setInterval(() => {
+      if (next.isConnected) countDown(); else clearInterval(ticking);
+    }, 250);
     return v => { latest = v; refresh(); };
   }
 

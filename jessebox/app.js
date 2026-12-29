@@ -216,6 +216,7 @@
         act: (type, data, onResult, keepDraft) => connection.act(phaseId, type, data, onResult, keepDraft),
         draft: (data, gapMs) => connection.draft(phaseId, data, gapMs),
         fileUrl: path => connection.address + path, // straight from the game server
+        clockLeft,
         isPending: type => connection.pending(phaseId, type)
       };
       const update = J.games[s.gameId].create(s.screen, c, api, s.view, s.you);
@@ -267,14 +268,19 @@
     }
   }
 
+  // What the clock has left right now, in milliseconds.
+  function clockLeft() {
+    const timer = snapshot.timer;
+    return timer.running ? Math.max(0, deadline - performance.now()) : timer.remainingMs;
+  }
+
   function renderClock() {
     const timer = snapshot && snapshot.timer;
     clock.hidden = !timer || !timer.active;
     if (clock.hidden) return;
     // Offline, the server has probably paused, so freeze instead of counting down wrongly.
     if (!connection.online) { clock.classList.add("stopped"); return; }
-    const ms = timer.running ? Math.max(0, deadline - performance.now()) : timer.remainingMs;
-    const seconds = Math.ceil(ms / 1000);
+    const seconds = Math.ceil(clockLeft() / 1000);
     clock.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     clock.classList.toggle("low", seconds <= 10);
     clock.classList.toggle("stopped", !timer.running);

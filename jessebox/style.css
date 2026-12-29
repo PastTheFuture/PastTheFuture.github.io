@@ -414,6 +414,7 @@ body.fitted {
 .survey-shown { display: flex; flex-wrap: wrap; gap: .3rem .4rem; }
 .survey-shown span { padding: .15rem .6rem; border-radius: .5rem; background: var(--panel); color: var(--accent); font-weight: 800; }
 .survey-shown b { color: var(--text); }
+.survey-next { margin: 0; font-variant-numeric: tabular-nums; }
 .survey-cell { display: flex; align-items: center; gap: .8rem; padding: .7rem .8rem; }
 .survey-letter { flex: none; width: 1.5rem; color: var(--accent); font-size: 1.3rem; font-weight: 900; text-align: center; }
 

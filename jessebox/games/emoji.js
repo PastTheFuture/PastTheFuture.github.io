@@ -109,14 +109,19 @@
   // ---------------------------------------------------------------- Picking an answer
 
   function pickList(api) {
-    const node = J.el("div", { class: "choices" });
+    const choices = J.el("div", { class: "choices" });
+    const swap = J.el("button", { class: "quiet", onclick: () => api.act("new-options", {}) });
     return {
-      node,
+      node: J.el("div", { class: "pick-list" }, choices, swap),
       update(pick) {
         const pending = api.isPending("pick");
         const picked = pending ? pending.data.category : pick.picked;
-        node.replaceChildren(...pick.options.map(o => J.el("button", {
-          class: "choice" + (o.id === picked ? " picked" : ""), disabled: !!pending, "aria-pressed": String(o.id === picked),
+        const swapping = !!api.isPending("new-options");
+        swap.hidden = !pick.rerolls || !!picked;
+        swap.disabled = swapping;
+        swap.textContent = "New answers (" + pick.rerolls + (pick.rerolls === 1 ? " use)" : " uses)");
+        choices.replaceChildren(...pick.options.map(o => J.el("button", {
+          class: "choice" + (o.id === picked ? " picked" : ""), disabled: !!pending || swapping, "aria-pressed": String(o.id === picked),
           onclick: () => api.act("pick", { category: o.id })
         }, J.el("small", { text: o.category + (o.subcategory ? ", " + o.subcategory.toLowerCase() : "") }),
           J.el("span", { class: "answer", text: o.name }))));

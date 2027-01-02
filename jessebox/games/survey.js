@@ -25,6 +25,7 @@
       input.addEventListener("input", () => {
         J.store.set("draft", { phaseId: api.phaseId, texts: texts() });
         api.draft({ texts: texts() });
+        refresh();
       });
       input.addEventListener("keydown", e => {
         if (e.key !== "Enter" || e.isComposing) return;
@@ -45,17 +46,35 @@
     // Ready to type right away, except on phones, where the keyboard would cover the question.
     if (matchMedia("(hover: hover) and (pointer: fine)").matches) inputs[0].focus({ preventScroll: true });
 
+    // The server ignores everything but letters and digits.
+    const isFilled = input => /[a-z0-9]/i.test(input.value.normalize("NFD"));
+    let done = false;
+
     function submit() {
-      const filled = inputs.filter(input => input.value.trim()).length;
+      const filled = inputs.filter(isFilled).length;
       if (options.needAll ? filled < inputs.length : !filled) { J.toast(options.missing); return; }
       api.act(options.action, { texts: texts() });
     }
 
-    return (v, you) => {
+    function refresh() {
       const pending = !!api.isPending(options.action);
-      button.disabled = you.done || pending;
-      inputs.forEach(input => { input.disabled = button.disabled; });
-      status.textContent = you.done ? "Got it! Waiting for the others." : pending ? "Sending..." : "";
+      const locked = done || pending;
+      const filled = inputs.filter(isFilled).length;
+      const incomplete = !locked && options.needAll && filled < inputs.length;
+      button.disabled = locked || incomplete;
+      button.textContent = incomplete && inputs.length > 1 ? filled + " of " + inputs.length + " written" : "Submit";
+      inputs.forEach(input => {
+        input.disabled = locked;
+        // Easy to miss when it's off the screen or the other one is done.
+        input.classList.toggle("missing", incomplete && filled > 0 && !isFilled(input));
+      });
+      status.textContent = done ? "Got it! Waiting for the others." : pending ? "Sending..."
+        : incomplete && filled > 0 ? "One box is still empty." : "";
+    }
+
+    return (v, you) => {
+      done = you.done;
+      refresh();
     };
   }
 
@@ -119,7 +138,7 @@
       J.el("div", { class: "desk" }, J.el("div", { class: "survey-chips" }, ...chips.map(c => c.button), submit)),
       status,
       J.el("p", { class: "soft", text: view.kinds.includes("low")
-        ? "High pays the points of a real answer. Low only pays on the least popular real answer: " + view.lowPoints + " minus its points."
+        ? "High pays the points of a real answer. Low pays " + view.lowPoints + " minus the points, so an unpopular real answer is best."
         : "Tap answers you think are real. Both chips may go on the same one." }),
       J.el("div", { class: "choices" }, ...answers.map(a => a.button)));
 

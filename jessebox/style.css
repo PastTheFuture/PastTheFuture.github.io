@@ -101,6 +101,7 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px
 .color-grid button:disabled { opacity: .3; background-image: linear-gradient(45deg, transparent 44%, var(--text) 44% 56%, transparent 56%); }
 
 .choices { display: flex; flex-direction: column; gap: .6rem; }
+.pick-list .quiet { margin-top: .9rem; }
 .choice {
   width: 100%;
   background: var(--panel);
@@ -217,6 +218,8 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px
 .tile.used { opacity: .3; }
 .tiles.glue { gap: .4rem; }
 .tiles.glue .tile { padding: .45rem .65rem; font-weight: 600; }
+.keep-line small { display: block; color: var(--soft); font-weight: 400; }
+.keep-line.sure { border-color: var(--accent); }
 .tiles.glue .tile small { display: none; }
 
 .enough { color: var(--good); font-weight: 700; }
@@ -404,6 +407,7 @@ body.fitted {
 .survey-rules { display: flex; flex-direction: column; gap: .6rem; margin: 0; padding-left: 1.3rem; }
 .survey-task { display: flex; flex-direction: column; gap: .6rem; padding: .9rem; border-radius: .7rem; background: var(--panel); font-weight: 700; }
 .survey-task input { background: var(--bg); }
+.survey-task input.missing { border-color: var(--accent); }
 
 .survey-chips { display: grid; grid-template-columns: 1fr 1fr auto; gap: .5rem; }
 .survey-chip { display: flex; flex-direction: column; min-width: 0; padding: .4rem .6rem; border: 3px solid transparent; background: var(--panel); color: var(--text); text-align: left; line-height: 1.25; }
@@ -435,3 +439,19 @@ body.fitted {
 .survey-lines strong { color: var(--good); font-size: 1.3rem; }
 .survey-lines .none { color: var(--soft); }
 .survey-nothing { text-align: center; }
+
+/* ---------------------------------------------------------------- Pokémon */
+
+.typing { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4rem; }
+.typing[hidden] { display: none; }
+/* Always there, so the names below never move. */
+.tried { flex: none; height: 1.5rem; overflow: hidden; color: var(--soft); white-space: nowrap; text-overflow: ellipsis; }
+.tried strong { color: var(--bad); }
+.suggestions { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: .4rem; }
+.suggestions .choice { flex: none; padding: .55rem .9rem; font-size: 1.15rem; }
+.suggestions.forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); align-content: start; }
+.suggestions.forms.letters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.suggestions.letters .quiet { grid-column: span 2; }
+.suggestions.letters .choice { padding: .55rem 0; text-align: center; }
+.suggestions.forms p { grid-column: 1 / -1; }
+.won { color: var(--accent); font-size: 3rem; font-weight: 800; line-height: 1.3; }

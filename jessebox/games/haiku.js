@@ -3,6 +3,7 @@
   "use strict";
 
   const DRAG_START_PX = 10; // less than this is a tap
+  const KEEP_CONFIRM_MS = 4000;
   const DRAG_OFF_PX = 24; // how far outside the line a word must be dropped to go away
   const ORDINALS = ["First line", "Middle line", "Last line"];
 
@@ -185,6 +186,9 @@
     const submit = J.el("button", { text: "Submit", onclick: send });
     const status = J.el("p", { class: "soft", role: "status" });
     const reroll = J.el("button", { class: "quiet", onclick: () => api.act("reroll", {}) });
+    const keepText = J.el("span");
+    const keep = J.el("button", { class: "quiet keep-line", onclick: keepLine }, keepText, J.el("small", { text: view.keep || "" }));
+    let keepTimer = 0; // running while the first tap waits for the second
     const handBox = J.el("div", { class: "tiles" });
     const glueBox = J.el("div", { class: "tiles glue" }, ...view.glue.map(t => tileButton(t)));
 
@@ -198,7 +202,7 @@
         J.el("p", { class: "soft", text: ORDINALS[view.writing] + ": " + view.target + " syllables" }),
         J.el("div", { class: "poem" }, ...lines),
         J.el("div", { class: "desk-bar" }, count, submit)),
-      status,
+      status, keep,
       J.el("p", { class: "soft", text: "Tap a word in your line to remove it, or drag it to move it." }),
       handBox, reroll,
       J.el("p", { class: "soft", text: "Little words, use as many as you like:" }),
@@ -224,6 +228,21 @@
       refresh();
     }
 
+    // Handing it in can't be undone, so it takes two taps.
+    function keepLine() {
+      if (keepTimer) {
+        disarm();
+        api.act("keep", {});
+      }
+      else keepTimer = setTimeout(() => { disarm(); refresh(); }, KEEP_CONFIRM_MS);
+      refresh();
+    }
+
+    function disarm() {
+      clearTimeout(keepTimer);
+      keepTimer = 0;
+    }
+
     function changed() {
       const words = editor.tiles.map(t => t.word);
       J.store.set("draft", { phaseId: api.phaseId, words });
@@ -232,7 +251,7 @@
     }
 
     function refresh() {
-      const locked = done || !!api.isPending("line");
+      const locked = done || !!api.isPending("line") || !!api.isPending("keep");
       const total = countSyllables(editor.tiles, view.target);
       count.textContent = total + " / " + view.target;
       count.classList.toggle("good", total === view.target);
@@ -247,6 +266,10 @@
         button.disabled = locked || (isUsed && !view.allowRepeats);
       }
       reroll.disabled = locked || !!api.isPending("reroll");
+      keep.hidden = !view.keep || done;
+      keep.disabled = locked;
+      keep.classList.toggle("sure", !!keepTimer);
+      keepText.textContent = keepTimer ? "Sure? Tap again to keep it" : "Keep line (1 use)";
       status.textContent = done ? "Got it! Waiting for the others." : locked ? "Sending..." : "";
       status.hidden = !status.textContent;
     }
@@ -273,6 +296,7 @@
         if (!you.done && editor.tiles.map(t => t.word).join(" ") !== v.line.join(" ")) changed();
         start = null;
       }
+      if (v.kept) v.kept.forEach(t => known.set(t.word, t));
       if (you.done && !done) useWords(v.line);
       done = you.done;
       reroll.hidden = v.rerolls < 1;
